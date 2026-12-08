@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>GT ServiceNow EP Tag & Update Checker</title>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; max-width: 760px; margin: 40px auto; padding: 20px; background: #f8f9fa; color: #212529; }
+        .card { background: #fff; padding: 24px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 20px; }
+        h2 { margin-top: 0; color: #003057; }
+        .file-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .file-box { border: 1px dashed #adb5bd; padding: 14px; border-radius: 8px; background: #fdfdfd; }
+        .status-badge { display: inline-block; margin-top: 6px; font-size: 13px; font-weight: 600; color: #198754; }
+        input[type="text"] { width: 100%; font-size: 26px; padding: 14px; box-sizing: border-box; margin-top: 10px; border: 2px solid #003057; border-radius: 8px; }
+        input[type="text"]:disabled { background: #e9ecef; border-color: #ced4da; }
+        .result { margin-top: 20px; padding: 22px; border-radius: 8px; font-size: 18px; display: none; line-height: 1.5; }
+        .needs-update { background: #d1e7dd; color: #0f5132; border: 2px solid #198754; }
+        .no-update { background: #fff3cd; color: #664d03; border: 2px solid #ffc107; }
+        .not-found { background: #f8d7da; color: #842029; border: 2px solid #dc3545; }
+        .tag-pill { font-family: monospace; font-size: 22px; font-weight: bold; background: rgba(0,0,0,0.07); padding: 2px 8px; border-radius: 4px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
+        th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #dee2e6; }
+        th { background: #f1f3f5; }
+        button { background: #003057; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-size: 14px; }
+        button:hover { background: #004b87; }
+        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: none; align-items: center; justify-content: center; z-index: 1000; }
+        .modal-box { background: #fff; padding: 28px; border-radius: 12px; width: 440px; max-width: 90%; box-shadow: 0 8px 30px rgba(0,0,0,0.3); border-top: 6px solid #dc3545; }
+        .modal-box h3 { margin: 0 0 8px; color: #842029; }
+        .modal-box input[type="text"] { font-size: 22px; }
+        .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; }
+        .modal-actions .skip { background: #6c757d; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>GT Asset Scanner &amp; Update Checker</h2>
+    <div class="file-grid">
+        <div class="file-box">
+            <label><strong>1. Load ServiceNow Export</strong><br><small><code>alm_asset.csv</code></small></label><br><br>
+            <input type="file" id="almFile" accept=".csv" />
+            <div id="almStatus" class="status-badge"></div>
+        </div>
+        <div class="file-box">
+            <label><strong>2. Load Target Check List</strong><br><small><code>Need to be updated(Sheet1).csv</code></small></label><br><br>
+            <input type="file" id="targetFile" accept=".csv" />
+            <div id="targetStatus" class="status-badge"></div>
+        </div>
+    </div>
+
+    <div style="margin-top: 22px;">
+        <label for="scanInput"><strong>3. Scan EP Barcode</strong> (Auto-copies matched CI/Service Tag to clipboard)</label>
+        <input type="text" id="scanInput" placeholder="Load both CSVs to enable scanner..." disabled />
+    </div>
+
+    <div id="resultBox" class="result"></div>
+</div>
+
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+        <strong>Scan History (<span id="scanCount">0</span>)</strong>
+        <div>
+            <button onclick="exportMatched()" style="background:#198754;">Download Matched (<span id="matchedCount">0</span>)</button>
+            <button onclick="exportChecked()" style="background:#198754;">Download Target List with &#10003;</button>
+            <button onclick="exportMissing()" style="background:#842029;">Download Not-In-ServiceNow (<span id="missingCount">0</span>)</button>
+            <button onclick="exportLog()">Download Scan Log (.csv)</button>
+        </div>
+    </div>
+    <table>
+        <thead>
+            <tr>
+                <th>Time</th>
+                <th>Scanned EP Tag</th>
+                <th>ServiceNow CI / Hostname</th>
+                <th>Target List Status</th>
+            </tr>
+        </thead>
+        <tbody id="historyBody"></tbody>
+    </table>
+</div>
+
+<div id="assetModal" class="modal-overlay">
+    <div class="modal-box">
+        <h3>Not in ServiceNow</h3>
+        <div>EP Tag: <span class="tag-pill" id="modalEp"></span></div>
+        <label for="assetTagInput" style="display:block; margin-top:14px;"><strong>Enter the asset tag</strong></label>
+        <input type="text" id="assetTagInput" placeholder="Type or scan asset tag, press Enter..." autocomplete="off" />
+        <div class="modal-actions">
+            <button class="skip" onclick="closeAssetModal(false)">Skip (Esc)</button>
+            <button onclick="closeAssetModal(true)">Save (Enter)</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let almMap = {};       // EP_TAG -> Array of CI strings
+    let targetMap = {};    // SERVICE_TAG -> Boolean/Status string
+    let almLoaded = false;
+    let targetLoaded = false;
+    let scanLogs = [];
+    let targetHeader = '';      // original header line of target CSV
+    let targetRawLines = [];    // original data lines of target CSV (kept so we can re-export with checkmarks)
+    let checkedSet = new Set(); // service tags that have been scanned/matched
+    let matchedList = [];       // scans that matched the update list
+    let missingList = [];  // EP tags not found in ServiceNow (deduped)
+
+    // ---- Sounds: put ding.mp3 and donk.mp3 in the same folder as this HTML file ----
+    const dingSound = new Audio('ding.mp3');
+    const donkSound = new Audio('donk.mp3');
+    dingSound.preload = 'auto';
+    donkSound.preload = 'auto';
+
+    // Backup beep (only used if the mp3 file is missing or fails to play)
+    function fallbackBeep(freq) {
+        try {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.frequency.value = freq;
+            osc.connect(gain); gain.connect(ctx.destination);
+            gain.gain.setValueAtTime(0.3, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+            osc.start(); osc.stop(ctx.currentTime + 0.4);
+        } catch (e) {}
+    }
+
+    function playSound(audio, fallbackFreq) {
+        audio.currentTime = 0;
+        audio.play().catch(() => fallbackBeep(fallbackFreq));
+    }
+
+    function parseCSVLine(line) {
+        const result = [];
+        let cur = '', inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+            const ch = line[i];
+            if (ch === '"') { inQuotes = !inQuotes; }
+            else if (ch === ',' && !inQuotes) { result.push(cur.trim()); cur = ''; }
+            else { cur += ch; }
+        }
+        result.push(cur.trim());
+        return result;
+    }
+
+    function checkReady() {
+        if (almLoaded && targetLoaded) {
+            const input = document.getElementById('scanInput');
+            input.disabled = false;
+            input.placeholder = "Ready — scan EP tag now (e.g., EP1003467)...";
+            input.focus();
+        }
+    }
+
+    document.getElementById('almFile').addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(evt) {
+            almMap = {};
+            const lines = evt.target.result.split(/\r?\n/);
+            let count = 0;
+            for (let i = 1; i < lines.length; i++) {
+                if (!lines[i].trim()) continue;
+                const [rawTag, rawCi] = parseCSVLine(lines[i]);
+                if (!rawTag || !rawCi) continue;
+                // Normalize EP tag: remove leading '*' and uppercase
+                const cleanTag = rawTag.replace(/^\*+/, '').trim().toUpperCase();
+                const cleanCi = rawCi.trim();
+                if (!almMap[cleanTag]) almMap[cleanTag] = [];
+                if (!almMap[cleanTag].includes(cleanCi)) {
+                    almMap[cleanTag].push(cleanCi);
+                    count++;
+                }
+            }
+            almLoaded = true;
+            document.getElementById('almStatus').textContent = `Loaded ${count.toLocaleString()} mapped assets`;
+            checkReady();
+        };
+        reader.readAsText(file, 'windows-1252');
+    });
+
+    document.getElementById('targetFile').addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(evt) {
+            targetMap = {};
+            targetRawLines = [];
+            checkedSet = new Set();
+            targetHeader = evt.target.result.split(/\r?\n/)[0] || '';
+            const lines = evt.target.result.split(/\r?\n/);
+            let count = 0;
+            for (let i = 1; i < lines.length; i++) {
+                if (!lines[i].trim()) continue;
+                const [rawServiceTag, rawFlag] = parseCSVLine(lines[i]);
+                if (!rawServiceTag) continue;
+                const cleanST = rawServiceTag.trim().toUpperCase();
+                targetMap[cleanST] = rawFlag ? rawFlag.trim() : 'Listed';
+                targetRawLines.push({ st: cleanST, line: lines[i] });
+                count++;
+            }
+            targetLoaded = true;
+            document.getElementById('targetStatus').textContent = `Loaded ${count} target service tags`;
+            checkReady();
+        };
+        reader.readAsText(file, 'windows-1252');
+    });
+
+    document.getElementById('scanInput').addEventListener('keydown', function(e) {
+        if (e.key !== 'Enter') return;
+        const scanned = this.value.replace(/^\*+/, '').trim().toUpperCase();
+        this.value = '';
+        if (!scanned) return;
+
+        const resultBox = document.getElementById('resultBox');
+        resultBox.style.display = 'block';
+
+        const cis = almMap[scanned];
+        let statusText = '';
+        let ciDisplay = 'N/A';
+
+        if (!cis || cis.length === 0) {
+            resultBox.className = 'result not-found';
+            resultBox.innerHTML = `<strong>NOT IN SERVICENOW EXPORT</strong><br>Scanned Tag: <span class="tag-pill">${scanned}</span><br>No matching asset_tag found in <code>alm_asset.csv</code>.`;
+            statusText = 'NOT IN ALM_ASSET';
+            playSound(donkSound, 180);   // DONK: not in ServiceNow
+            if (!missingList.some(m => m.ep === scanned)) {
+                missingList.push({ time: new Date().toLocaleString(), ep: scanned, asset: '' });
+                document.getElementById('missingCount').textContent = missingList.length;
+            }
+            setTimeout(() => openAssetModal(scanned), 50);   // popup to enter asset tag
+        } else {
+            ciDisplay = cis.join(' | ');
+            const ciUpper = ciDisplay.toUpperCase();
+            // Check if any target service tag appears inside the CI string (e.g. "dcs-l-34pkmn3" contains "34PKMN3")
+            let matchedTarget = null;
+            for (const st of Object.keys(targetMap)) {
+                if (ciUpper.includes(st)) {
+                    matchedTarget = { serviceTag: st, flag: targetMap[st] };
+                    break;
+                }
+            }
+
+            // Copy primary CI to clipboard
+            navigator.clipboard?.writeText(cis[0]).catch(() => {});
+
+            if (matchedTarget) {
+                resultBox.className = 'result needs-update';
+                resultBox.innerHTML = `
+                    <strong>MATCH FOUND — IN "NEED TO BE UPDATED" LIST</strong><br>
+                    EP Tag: <span class="tag-pill">${scanned}</span> &rarr; CI: <span class="tag-pill">${ciDisplay}</span><br>
+                    Matched Service Tag: <strong>${matchedTarget.serviceTag}</strong> (Sheet Flag: <strong>${matchedTarget.flag}</strong>)
+                `;
+                statusText = `IN UPDATE LIST (${matchedTarget.serviceTag} / ${matchedTarget.flag})`;
+                playSound(dingSound, 880);   // DING: in ServiceNow AND on update list
+                checkedSet.add(matchedTarget.serviceTag);
+                if (!matchedList.some(m => m.ep === scanned)) {
+                    matchedList.push({ time: new Date().toLocaleString(), ep: scanned, ci: ciDisplay, st: matchedTarget.serviceTag, flag: matchedTarget.flag });
+                    document.getElementById('matchedCount').textContent = matchedList.length;
+                }
+            } else {
+                resultBox.className = 'result no-update';
+                resultBox.innerHTML = `
+                    <strong>FOUND IN SERVICENOW — NOT ON UPDATE LIST</strong><br>
+                    EP Tag: <span class="tag-pill">${scanned}</span> &rarr; CI: <span class="tag-pill">${ciDisplay}</span><br>
+                    This service tag is <strong>not</strong> in <code>Need to be updated(Sheet1).csv</code>.
+                `;
+                statusText = 'NOT ON UPDATE LIST';
+            }
+        }
+
+        const timeStr = new Date().toLocaleTimeString();
+        scanLogs.unshift({ time: timeStr, ep: scanned, ci: ciDisplay, status: statusText });
+        document.getElementById('scanCount').textContent = scanLogs.length;
+
+        const row = document.createElement('tr');
+        row.innerHTML = `<td>${timeStr}</td><td><strong>${scanned}</strong></td><td>${ciDisplay}</td><td>${statusText}</td>`;
+        document.getElementById('historyBody').prepend(row);
+    });
+
+    let modalEp = null;
+
+    function openAssetModal(ep) {
+        modalEp = ep;
+        const entry = missingList.find(m => m.ep === ep);
+        document.getElementById('modalEp').textContent = ep;
+        const input = document.getElementById('assetTagInput');
+        input.value = entry && entry.asset ? entry.asset : '';
+        document.getElementById('assetModal').style.display = 'flex';
+        input.focus();
+    }
+
+    function closeAssetModal(save) {
+        const input = document.getElementById('assetTagInput');
+        if (save && modalEp) {
+            const val = input.value.trim().toUpperCase();
+            if (!val) { input.focus(); return; }   // require a value when saving
+            const entry = missingList.find(m => m.ep === modalEp);
+            if (entry) entry.asset = val;
+        }
+        modalEp = null;
+        document.getElementById('assetModal').style.display = 'none';
+        document.getElementById('scanInput').focus();
+    }
+
+    document.getElementById('assetTagInput').addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') { e.preventDefault(); closeAssetModal(true); }
+        else if (e.key === 'Escape') { e.preventDefault(); closeAssetModal(false); }
+    });
+
+    function downloadCSV(text, filename) {
+        // BOM so Excel shows the checkmark character correctly
+        const blob = new Blob(['\uFEFF' + text], { type: 'text/csv;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = filename;
+        a.click();
+    }
+
+    function exportMatched() {
+        if (matchedList.length === 0) { alert('No matched assets scanned yet.'); return; }
+        const rows = ['EP_Tag,CI_Hostname,Service_Tag,Sheet_Flag,Time_Scanned'];
+        matchedList.forEach(r => rows.push(`"${r.ep}","${r.ci}","${r.st}","${r.flag}","${r.time}"`));
+        downloadCSV(rows.join('\n'), `matched_updates_${new Date().toISOString().slice(0,10)}.csv`);
+    }
+
+    function exportChecked() {
+        if (targetRawLines.length === 0) { alert('Load the target list first.'); return; }
+        const rows = [targetHeader + ',Scanned'];
+        targetRawLines.forEach(r => rows.push(r.line + ',' + (checkedSet.has(r.st) ? '\u2713' : '')));
+        downloadCSV(rows.join('\n'), `target_list_checked_${new Date().toISOString().slice(0,10)}.csv`);
+    }
+
+    function exportMissing() {
+        if (missingList.length === 0) { alert('No missing assets scanned yet.'); return; }
+        const rows = ['EP_Tag,Asset_Tag,Time_Scanned'];
+        missingList.forEach(r => rows.push(`"${r.ep}","${r.asset || ''}","${r.time}"`));
+        const blob = new Blob([rows.join('\n')], { type: 'text/csv' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `not_in_servicenow_${new Date().toISOString().slice(0,10)}.csv`;
+        a.click();
+    }
+
+    function exportLog() {
+        if (scanLogs.length === 0) return;
+        const csvRows = ['Time,EP_Tag,CI_Hostname,Status'];
+        scanLogs.forEach(r => csvRows.push(`"${r.time}","${r.ep}","${r.ci}","${r.status}"`));
+        const blob = new Blob([csvRows.join('\n')], { type: 'text/csv' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `scan_results_${new Date().toISOString().slice(0,10)}.csv`;
+        a.click();
+    }
+</script>
+</body>
+</html>

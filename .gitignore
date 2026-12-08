@@ -1,0 +1,5 @@
+# Asset data exports stay local
+*.csv
+
+# Local backup of the original page (kept in git history instead)
+AssetScan.old.html
