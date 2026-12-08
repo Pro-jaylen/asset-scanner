@@ -94,8 +94,88 @@
     #scanCard { grid-area: scan; }
     #stats { grid-area: stats; }
     #history { grid-area: history; }
+    main[hidden] { display: none; }
+    #roomView { grid-template-areas: "rsources rsources" "rscan rstats" "rhistory rhistory"; }
+    #roomSources { grid-area: rsources; }
+    #roomScanCard { grid-area: rscan; }
+    #roomStats { grid-area: rstats; display: grid; gap: 12px; align-content: start; }
+    #roomHistory { grid-area: rhistory; }
     @media (max-width: 900px) {
         main { grid-template-columns: 1fr; grid-template-areas: "sources" "scan" "stats" "history"; }
+        #roomView { grid-template-areas: "rsources" "rscan" "rstats" "rhistory"; }
+    }
+
+    /* ---------- View tabs ---------- */
+    .tabs-bar { max-width: 1180px; margin: 0 auto; padding: 20px 24px 0; }
+    .tabs { display: inline-flex; padding: 4px; gap: 4px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); }
+    .tabs button {
+        display: inline-flex; align-items: center; gap: 8px;
+        border: 0; background: transparent; color: var(--muted);
+        font: inherit; font-size: 14px; font-weight: 600;
+        padding: 8px 16px; border-radius: 9px; cursor: pointer;
+    }
+    .tabs button:hover { color: var(--text); }
+    .tabs button.active { background: #003057; color: #fff; }
+    .tabs-bar + main { padding-top: 16px; }
+    main + main { padding-top: 16px; }
+
+    /* ---------- Room log ---------- */
+    .room-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-bottom: 14px; }
+    .room-row label { font-size: 13px; font-weight: 600; color: var(--muted); }
+    #roomName {
+        font: 600 18px/1.2 "Segoe UI", system-ui, sans-serif; padding: 11px 14px; border-radius: 10px;
+        border: 2px solid var(--border); background: var(--surface-2); color: var(--text); outline: none;
+    }
+    #roomName:focus { border-color: var(--brand-2); background: var(--surface); }
+    .alm-inline { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .alm-inline .drop { flex: 1; min-width: 260px; }
+    .alm-inline p { margin: 0; flex: 1; min-width: 220px; font-size: 13.5px; color: var(--muted); }
+    .rooms li { display: flex; justify-content: space-between; align-items: center; padding: 7px 10px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 14px; }
+    .rooms ul { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow: auto; }
+    .rooms li:hover { background: var(--surface-2); }
+    .rooms li.active { background: color-mix(in srgb, var(--brand-2) 12%, transparent); color: var(--brand); }
+    .rooms li .n { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
+    .result.neutral .r-icon { background: var(--brand-2); }
+    .result.neutral .r-title { color: var(--brand); }
+    .chip.logged { color: var(--brand); background: color-mix(in srgb, var(--brand-2) 10%, transparent); border-color: color-mix(in srgb, var(--brand-2) 35%, transparent); }
+    .also { font-size: 12px; color: var(--warn); margin-left: 6px; }
+    .row-del { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 18px; line-height: 1; padding: 2px 6px; border-radius: 6px; }
+    .row-del:hover { color: var(--bad); background: var(--bad-bg); }
+    select.search { width: auto; }
+
+    /* ---------- Asset details popup ---------- */
+    .asset-pop {
+        position: fixed; z-index: 50; right: 20px; top: 96px;
+        width: 400px; max-height: calc(100vh - 116px);
+        display: flex; flex-direction: column;
+        background: var(--surface); color: var(--text);
+        border: 1px solid var(--border); border-top: 5px solid var(--muted); border-radius: 14px;
+        box-shadow: 0 18px 50px rgba(0,0,0,.28);
+        animation: popIn .2s ease-out;
+    }
+    .asset-pop[hidden] { display: none; }
+    @keyframes popIn { from { transform: translateX(16px); opacity: 0; } }
+    .asset-pop.t-ok   { border-top-color: var(--ok); }
+    .asset-pop.t-warn { border-top-color: var(--warn); }
+    .asset-pop.t-bad  { border-top-color: var(--bad); }
+    .pop-head { display: flex; align-items: flex-start; gap: 10px; padding: 14px 16px 10px; border-bottom: 1px solid var(--border); }
+    .pop-head .ep { font: 700 22px/1.2 var(--mono); }
+    .pop-head .sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    .pop-head .spacer { flex: 1; }
+    .pop-close { border: 0; background: transparent; color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; padding: 2px 6px; border-radius: 6px; }
+    .pop-close:hover { background: var(--surface-2); color: var(--text); }
+    .pop-body { overflow: auto; padding: 6px 16px 14px; }
+    .pop-body h4 { margin: 12px 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+    .fields { display: grid; grid-template-columns: minmax(110px, 38%) 1fr; margin: 0; }
+    .fields dt, .fields dd { margin: 0; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 13.5px; }
+    .fields dt { color: var(--muted); padding-right: 10px; }
+    .fields dd { overflow-wrap: anywhere; white-space: pre-line; }
+    .fields .key { color: var(--ok); font-weight: 700; }
+    .pop-note { font-size: 12.5px; color: var(--muted); margin-top: 10px; }
+    .pop-warn { font-size: 13px; color: var(--warn); font-weight: 600; margin-top: 10px; }
+    .pop-foot { padding: 8px 16px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); background: var(--surface-2); border-radius: 0 0 14px 14px; }
+    @media (max-width: 640px) {
+        .asset-pop { left: 12px; right: 12px; top: auto; bottom: 12px; width: auto; max-height: 60vh; }
     }
 
     .card {
@@ -151,7 +231,7 @@
         position: absolute; left: 18px; top: 50%; transform: translateY(-50%);
         color: var(--muted); pointer-events: none;
     }
-    #scanInput {
+    .scan-input {
         width: 100%;
         font: 600 28px/1.2 var(--mono);
         letter-spacing: .04em;
@@ -163,9 +243,9 @@
         outline: none;
         transition: border-color .15s, box-shadow .15s;
     }
-    #scanInput::placeholder { font: 400 17px/1.2 "Segoe UI", system-ui, sans-serif; letter-spacing: 0; color: var(--muted); }
-    #scanInput:focus { border-color: var(--brand-2); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand-2) 18%, transparent); background: var(--surface); }
-    #scanInput:disabled { opacity: .6; cursor: not-allowed; }
+    .scan-input::placeholder { font: 400 17px/1.2 "Segoe UI", system-ui, sans-serif; letter-spacing: 0; color: var(--muted); }
+    .scan-input:focus { border-color: var(--brand-2); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand-2) 18%, transparent); background: var(--surface); }
+    .scan-input:disabled { opacity: .6; cursor: not-allowed; }
     .hint { margin-top: 8px; font-size: 13px; color: var(--muted); }
 
     .result {
@@ -329,17 +409,30 @@
         <div class="logo">GT</div>
         <div>
             <h1>Asset Scanner</h1>
-            <p>ServiceNow EP tag &amp; update checker</p>
+            <p>ServiceNow EP tag checker &amp; room log</p>
         </div>
         <div class="spacer"></div>
-        <button class="listen" id="clearBtn" type="button" onclick="clearSession()" title="Clear scans and checkmarks (loaded files stay)">Clear session</button>
+        <button class="listen" id="clearBtn" type="button" onclick="clearActive()" title="Clear scans and checkmarks (loaded files stay)">Clear session</button>
         <button class="listen off" id="listenChip" type="button" title="Click to focus the scanner">
             <span class="dot"></span><span id="listenText">Load both files to start</span>
         </button>
     </div>
 </header>
 
-<main>
+<nav class="tabs-bar">
+    <div class="tabs" id="viewTabs">
+        <button type="button" data-view="check" class="active">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg>
+            Update check
+        </button>
+        <button type="button" data-view="room">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg>
+            Room log
+        </button>
+    </div>
+</nav>
+
+<main id="checkView">
     <!-- 1 & 2: data sources -->
     <section class="card" id="sources">
         <h2 class="card-title">Data sources</h2>
@@ -374,7 +467,7 @@
         <h2 class="card-title"><span class="step">3</span> Scan EP barcode</h2>
         <div class="scan-wrap">
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>
-            <input type="text" id="scanInput" placeholder="Load both CSVs to enable the scanner…" autocomplete="off" spellcheck="false" disabled />
+            <input type="text" class="scan-input" id="scanInput" placeholder="Load both CSVs to enable the scanner…" autocomplete="off" spellcheck="false" disabled />
         </div>
         <div class="hint">The matched CI / service tag is copied to your clipboard automatically.</div>
 
@@ -449,6 +542,90 @@
     </section>
 </main>
 
+<main id="roomView" hidden>
+    <section class="card" id="roomSources">
+        <h2 class="card-title"><span class="step">1</span> ServiceNow assets export <span style="text-transform:none;letter-spacing:0;font-weight:500">(required)</span></h2>
+        <div class="alm-inline">
+            <label class="drop" id="roomAlmDrop">
+                <input type="file" id="roomAlmFile" accept=".csv" />
+                <div class="drop-icon">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>
+                </div>
+                <div class="drop-text">
+                    <strong>ServiceNow export</strong>
+                    <small><code>alm_asset.csv</code></small>
+                    <div class="meta" id="roomAlmStatus">Click or drop a CSV here</div>
+                </div>
+            </label>
+            <p>Download the assets list from ServiceNow and load it here. Each scanned EP tag is checked against its <code>asset_tag</code> column, and every field the export has for that asset pops up. No target list is needed.</p>
+        </div>
+    </section>
+
+    <section class="card" id="roomScanCard">
+        <h2 class="card-title">Log a room</h2>
+        <div class="room-row">
+            <label for="roomName">Room or location</label>
+            <input type="text" id="roomName" placeholder="e.g. Tech Square 214 storage" autocomplete="off" list="roomNames" />
+            <datalist id="roomNames"></datalist>
+        </div>
+        <div class="scan-wrap">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>
+            <input type="text" class="scan-input" id="roomScanInput" placeholder="Load the assets export to enable scanning…" autocomplete="off" spellcheck="false" disabled />
+        </div>
+        <div class="hint">Scanning the same tag twice in one room is ignored. Use × in the log to remove a mistake.</div>
+
+        <div id="roomResultBox" class="result idle">
+            <div class="r-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01" stroke-linecap="round"/></svg>
+            </div>
+            <div class="r-title">Waiting for a scan</div>
+            <div class="r-body">Each scan is added to the log for the room above.</div>
+        </div>
+    </section>
+
+    <aside id="roomStats">
+        <div class="tiles">
+            <div class="card tile"><div class="label">This room</div><div class="value" id="roomStatHere">0</div></div>
+            <div class="card tile"><div class="label">All rooms</div><div class="value" id="roomStatTotal">0</div></div>
+            <div class="card tile"><div class="label">Rooms</div><div class="value" id="roomStatRooms">0</div></div>
+            <div class="card tile bad"><div class="label">Not in SN</div><div class="value" id="roomStatMissing">0</div></div>
+        </div>
+        <div class="card rooms">
+            <div class="progress-head"><span>Rooms logged</span><span>click to switch</span></div>
+            <ul id="roomList"></ul>
+            <div class="remaining-empty" id="roomListEmpty">No rooms yet.</div>
+        </div>
+    </aside>
+
+    <section class="card" id="roomHistory">
+        <div class="history-head">
+            <h2 class="card-title">Room log</h2>
+            <div class="spacer"></div>
+            <select class="search" id="roomFilter"><option value="">All rooms</option></select>
+            <input type="search" class="search" id="roomSearch" placeholder="Search tag or CI…" />
+        </div>
+        <div class="exports">
+            <button class="btn" type="button" onclick="exportRoomLog(false)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+                This room
+            </button>
+            <button class="btn" type="button" onclick="exportRoomLog(true)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+                All rooms <span class="count" id="roomExportCount">0</span>
+            </button>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr><th>Time</th><th>Room</th><th>EP tag</th><th>ServiceNow CI / hostname</th><th>Status</th><th></th></tr>
+                </thead>
+                <tbody id="roomBody"></tbody>
+            </table>
+            <div class="empty" id="roomEmpty">Nothing logged yet.</div>
+        </div>
+    </section>
+</main>
+
 <dialog id="assetModal">
     <div class="dlg-head">
         <div class="r-icon">
@@ -468,6 +645,20 @@
         <button class="btn primary" type="button" onclick="closeAssetModal(true)">Save <kbd>Enter</kbd></button>
     </div>
 </dialog>
+
+<aside class="asset-pop" id="assetPop" hidden aria-live="polite">
+    <div class="pop-head">
+        <div>
+            <div class="ep" id="popEp"></div>
+            <div class="sub" id="popSub"></div>
+        </div>
+        <div class="spacer"></div>
+        <span id="popChip"></span>
+        <button class="pop-close" type="button" id="popClose" title="Close (Esc)">&times;</button>
+    </div>
+    <div class="pop-body" id="popBody"></div>
+    <div class="pop-foot">Keep scanning; the next scan replaces this. <kbd>Esc</kbd> closes it.</div>
+</aside>
 
 <div class="toast" id="toast"></div>
 
@@ -547,25 +738,46 @@
     }
 
     // ---- Scanner focus indicator: a barcode scan goes nowhere if the field loses focus ----
+    let activeView = 'check';
+    const roomScanInput = $('roomScanInput');
+    const activeInput = () => activeView === 'room' ? roomScanInput : scanInput;
+
     function updateListen() {
         const chip = $('listenChip'), text = $('listenText');
-        if (!(almLoaded && targetLoaded)) {
+        if (activeView === 'check' && !(almLoaded && targetLoaded)) {
             chip.className = 'listen off'; text.textContent = 'Load both files to start'; return;
         }
-        const on = document.activeElement === scanInput;
+        if (activeView === 'room' && !almLoaded) {
+            chip.className = 'listen off'; text.textContent = 'Load the assets export to start'; return;
+        }
+        if (activeView === 'room' && !$('roomName').value.trim()) {
+            chip.className = 'listen off'; text.textContent = 'Enter a room name to start'; return;
+        }
+        const on = document.activeElement === activeInput();
         chip.className = 'listen ' + (on ? 'on' : 'off');
         text.textContent = on ? 'Scanner ready' : 'Click to resume scanning';
     }
-    scanInput.addEventListener('focus', updateListen);
-    scanInput.addEventListener('blur', updateListen);
-    $('listenChip').addEventListener('click', () => { if (!scanInput.disabled) scanInput.focus(); });
+    [scanInput, roomScanInput].forEach(el => {
+        el.addEventListener('focus', updateListen);
+        el.addEventListener('blur', updateListen);
+    });
+    $('listenChip').addEventListener('click', () => {
+        if (activeView === 'room' && !$('roomName').value.trim()) $('roomName').focus();
+        else if (!activeInput().disabled) activeInput().focus();
+    });
 
     function checkReady() {
         if (almLoaded && targetLoaded) {
             scanInput.disabled = false;
             scanInput.placeholder = 'Ready — scan an EP tag (e.g. EP1003467)';
-            scanInput.focus();
+            if (activeView === 'check') scanInput.focus();
         }
+        if (almLoaded && roomScanInput.disabled) {
+            roomScanInput.disabled = false;
+            roomScanInput.placeholder = 'Ready — scan an EP tag';
+            if (activeView === 'room') (currentRoom() ? roomScanInput : $('roomName')).focus();
+        }
+        if (activeView === 'room') renderRoom(false);
         updateListen();
         updateStats();
     }
@@ -614,12 +826,16 @@
     function markLoaded(dropId, statusId, info) {
         $(dropId).classList.add('loaded');
         $(statusId).textContent = `${info.name} · ${info.msg}`;
+        // The ServiceNow export is shared by both views
+        if (dropId === 'almDrop') markLoaded('roomAlmDrop', 'roomAlmStatus', info);
     }
 
     // ---- Session saving: everything is kept in this browser's localStorage so a refresh loses nothing ----
     const SESSION_KEY = 'assetScanner.session.v1';
-    const ALM_KEY = 'assetScanner.alm.v1';
+    const ALM_KEY = 'assetScanner.alm.v2';
     let almInfo = null, targetInfo = null;
+    let almHeaders = [], almRecords = {}, almCiCol = -1;   // full export: EP_TAG -> array of rows
+    try { localStorage.removeItem('assetScanner.alm.v1'); } catch (_) {}   // older, CI-only format
 
     function saveSession() {
         try {
@@ -632,7 +848,7 @@
 
     // The ServiceNow export is large, so it gets its own key; if it doesn't fit, it just has to be reloaded after a refresh
     function saveAlm() {
-        try { localStorage.setItem(ALM_KEY, JSON.stringify({ almInfo, almMap })); }
+        try { localStorage.setItem(ALM_KEY, JSON.stringify({ almInfo, almHeaders, almRecords })); }
         catch (e) { try { localStorage.removeItem(ALM_KEY); } catch (_) {} toast('ServiceNow export is too big to remember; reload it after a refresh.'); }
     }
 
@@ -640,7 +856,7 @@
         try {
             const alm = JSON.parse(localStorage.getItem(ALM_KEY) || 'null');
             if (alm) {
-                almMap = alm.almMap; almInfo = alm.almInfo; almLoaded = true;
+                indexAlm(alm.almHeaders, alm.almRecords); almInfo = alm.almInfo; almLoaded = true;
                 markLoaded('almDrop', 'almStatus', almInfo);
             }
             const s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
@@ -673,26 +889,72 @@
         scanInput.focus();
     }
 
+    // Whole-file CSV parser: handles quoted commas, "" escapes and line breaks inside quoted fields
+    function parseCSV(text) {
+        const rows = [];
+        let row = [], cur = '', inQuotes = false;
+        for (let i = 0; i < text.length; i++) {
+            const ch = text[i];
+            if (inQuotes) {
+                if (ch === '"') {
+                    if (text[i + 1] === '"') { cur += '"'; i++; } else inQuotes = false;
+                } else cur += ch;
+            } else if (ch === '"') inQuotes = true;
+            else if (ch === ',') { row.push(cur.trim()); cur = ''; }
+            else if (ch === '\n' || ch === '\r') {
+                if (ch === '\r' && text[i + 1] === '\n') i++;
+                row.push(cur.trim()); cur = '';
+                if (row.some(v => v !== '')) rows.push(row);
+                row = [];
+            } else cur += ch;
+        }
+        row.push(cur.trim());
+        if (row.some(v => v !== '')) rows.push(row);
+        return rows;
+    }
+
+    // Find a column by any of several header spellings (ServiceNow exports use either field names or labels)
+    function findColumn(headers, names) {
+        const norm = h => h.toLowerCase().replace(/[^a-z0-9]/g, '');
+        const wanted = names.map(norm);
+        return headers.findIndex(h => wanted.includes(norm(h)));
+    }
+
+    const cleanEp = s => s.replace(/^\*+/, '').trim().toUpperCase();
+
+    // Build the lookups from the export: almRecords keeps every column, almMap keeps CIs for the update check
+    function indexAlm(headers, records) {
+        almHeaders = headers;
+        almRecords = records;
+        almCiCol = findColumn(headers, ['ci', 'configuration item', 'configuration_item', 'cmdb_ci']);
+        almMap = {};
+        for (const [tag, rows] of Object.entries(records)) {
+            for (const r of rows) {
+                const ci = almCiCol >= 0 ? (r[almCiCol] || '').trim() : '';
+                if (!ci) continue;
+                (almMap[tag] ||= []);
+                if (!almMap[tag].includes(ci)) almMap[tag].push(ci);
+            }
+        }
+    }
+
     function loadAlm(file) {
         readFile(file, text => {
-            almMap = {};
-            const lines = text.split(/\r?\n/);
+            const rows = parseCSV(text);
+            const headers = rows.shift() || [];
+            let tagCol = findColumn(headers, ['asset_tag', 'asset tag']);
+            if (tagCol < 0) { tagCol = 0; toast(`No asset_tag column found; using "${headers[0] || 'column 1'}" as the EP tag.`); }
+            const records = {};
             let count = 0;
-            for (let i = 1; i < lines.length; i++) {
-                if (!lines[i].trim()) continue;
-                const [rawTag, rawCi] = parseCSVLine(lines[i]);
-                if (!rawTag || !rawCi) continue;
-                // Normalize EP tag: remove leading '*' and uppercase
-                const cleanTag = rawTag.replace(/^\*+/, '').trim().toUpperCase();
-                const cleanCi = rawCi.trim();
-                if (!almMap[cleanTag]) almMap[cleanTag] = [];
-                if (!almMap[cleanTag].includes(cleanCi)) {
-                    almMap[cleanTag].push(cleanCi);
-                    count++;
-                }
+            for (const r of rows) {
+                const tag = cleanEp(r[tagCol] || '');
+                if (!tag) continue;
+                (records[tag] ||= []).push(r);
+                count++;
             }
+            indexAlm(headers, records);
             almLoaded = true;
-            almInfo = { name: file.name, msg: `${count.toLocaleString()} mapped assets` };
+            almInfo = { name: file.name, msg: `${count.toLocaleString()} assets · ${headers.length} fields` };
             markLoaded('almDrop', 'almStatus', almInfo);
             saveAlm();
             checkReady();
@@ -733,6 +995,7 @@
     }
     wireDrop('almDrop', 'almFile', loadAlm);
     wireDrop('targetDrop', 'targetFile', loadTarget);
+    wireDrop('roomAlmDrop', 'roomAlmFile', loadAlm);
 
     // ---- Result panel ----
     const ICONS = {
@@ -740,10 +1003,13 @@
         nolist:  '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 12h12"/></svg>',
         missing: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg>',
     };
-    const RESULT_CLASS = { match: 'needs-update', nolist: 'no-update', missing: 'not-found' };
+    ICONS.found = ICONS.match;
+    ICONS.logged = ICONS.match;
+    ICONS.dup = ICONS.nolist;
+    const RESULT_CLASS = { match: 'needs-update', nolist: 'no-update', missing: 'not-found', found: 'needs-update', logged: 'neutral', dup: 'no-update' };
 
-    function showResult(type, title, bodyHtml) {
-        const box = $('resultBox');
+    function showResult(type, title, bodyHtml, boxId = 'resultBox') {
+        const box = $(boxId);
         box.className = 'result ' + RESULT_CLASS[type];
         box.innerHTML = `<div class="r-icon">${ICONS[type]}</div><div class="r-title">${title}</div><div class="r-body">${bodyHtml}</div>`;
         void box.offsetWidth;          // restart the animation
@@ -756,12 +1022,12 @@
         this.value = '';
         if (!scanned) return;
 
-        const cis = almMap[scanned];
+        const cis = almMap[scanned] || [];
         let statusText = '';
         let ciDisplay = 'N/A';
         let type;
 
-        if (!cis || cis.length === 0) {
+        if (!almRecords[scanned]) {
             type = 'missing';
             showResult(type, 'Not in ServiceNow export',
                 `<div class="row">Scanned tag <span class="tag-pill">${esc(scanned)}</span></div>
@@ -773,7 +1039,7 @@
             }
             setTimeout(() => openAssetModal(scanned), 50);   // popup to enter asset tag
         } else {
-            ciDisplay = cis.join(' | ');
+            ciDisplay = cis.length ? cis.join(' | ') : 'N/A';
             const ciUpper = ciDisplay.toUpperCase();
             // Check if any target service tag appears inside the CI string (e.g. "dcs-l-34pkmn3" contains "34PKMN3")
             let matchedTarget = null;
@@ -785,9 +1051,9 @@
             }
 
             // Copy primary CI to clipboard
-            navigator.clipboard?.writeText(cis[0]).then(() => toast(`Copied ${cis[0]} to clipboard`)).catch(() => {});
+            if (cis.length) navigator.clipboard?.writeText(cis[0]).then(() => toast(`Copied ${cis[0]} to clipboard`)).catch(() => {});
 
-            const ciPills = cis.map(c => `<span class="tag-pill">${esc(c)}</span>`).join(' ');
+            const ciPills = cis.length ? cis.map(c => `<span class="tag-pill">${esc(c)}</span>`).join(' ') : '<em>no CI on the record</em>';
             if (matchedTarget) {
                 type = 'match';
                 showResult(type, 'Match — on the “Need to be updated” list',
@@ -806,6 +1072,7 @@
                      <div class="row">This service tag isn't in <code>Need to be updated(Sheet1).csv</code>.</div>`);
                 statusText = 'NOT ON UPDATE LIST';
             }
+            showAssetPopup(scanned, type, type === 'match' ? 'On the update list' : 'Not on the update list');
         }
 
         const timeStr = new Date().toLocaleTimeString();
@@ -813,6 +1080,67 @@
         updateStats();
         renderHistory(true);
         saveSession();
+    });
+
+    // ---- Asset details popup: every field the export has for the scanned EP tag ----
+    const POP_TONE = { match: 't-ok', found: 't-ok', nolist: 't-warn', dup: 't-warn', missing: 't-bad' };
+    const POP_CHIP = {
+        match: '<span class="chip match">On list</span>',
+        found: '<span class="chip match">Asset tag matches</span>',
+        nolist: '<span class="chip nolist">Not on list</span>',
+        dup: '<span class="chip nolist">Duplicate</span>',
+        missing: '<span class="chip missing">Not in ServiceNow</span>',
+    };
+    const fieldLabel = h => {
+        const small = ['of', 'to', 'in', 'on', 'by', 'at', 'or'];
+        const t = h.replace(/[_.]+/g, ' ').trim()
+            .split(' ').map(w => w.length <= 2 && !small.includes(w.toLowerCase()) ? w.toUpperCase() : w).join(' ');
+        return t ? t.charAt(0).toUpperCase() + t.slice(1) : '(unnamed)';
+    };
+
+    function showAssetPopup(ep, type, subtitle, elsewhere = []) {
+        const pop = $('assetPop');
+        const records = almRecords[ep] || [];
+        const tagCol = findColumn(almHeaders, ['asset_tag', 'asset tag']);
+        $('popEp').textContent = ep;
+        $('popSub').textContent = subtitle;
+        $('popChip').innerHTML = POP_CHIP[type] || '';
+        pop.className = 'asset-pop ' + (POP_TONE[type] || '');
+
+        let html = '';
+        if (!records.length) {
+            html = `<p class="pop-warn">No asset in the ServiceNow export has asset tag ${esc(ep)}.</p>
+                    <p class="pop-note">Check the tag on the device, or report it as missing from ServiceNow.</p>`;
+        } else {
+            if (records.length > 1) html += `<p class="pop-warn">${records.length} ServiceNow records share this asset tag.</p>`;
+            records.forEach((r, n) => {
+                if (records.length > 1) html += `<h4>Record ${n + 1}</h4>`;
+                let empty = 0, rows = '';
+                almHeaders.forEach((h, i) => {
+                    const v = (r[i] || '').trim();
+                    if (!v) { empty++; return; }
+                    const key = i === tagCol;
+                    rows += `<dt>${esc(fieldLabel(h))}</dt><dd class="${key ? 'key' : ''}">${esc(v)}${key ? ' ✓' : ''}</dd>`;
+                });
+                html += `<dl class="fields">${rows}</dl>`;
+                if (empty) html += `<p class="pop-note">${empty} empty field${empty > 1 ? 's' : ''} not shown.</p>`;
+            });
+        }
+        if (elsewhere.length) html += `<p class="pop-warn">Also logged in ${esc(elsewhere.join(', '))}.</p>`;
+        $('popBody').innerHTML = html;
+        $('popBody').scrollTop = 0;
+
+        // Restart the slide-in animation, and keep focus in the scan box so the next scan works
+        pop.hidden = true; void pop.offsetWidth; pop.hidden = false;
+    }
+
+    function hideAssetPopup() {
+        $('assetPop').hidden = true;
+        activeInput().focus();
+    }
+    $('popClose').addEventListener('click', hideAssetPopup);
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && !$('assetPop').hidden && !$('assetModal').open) hideAssetPopup();
     });
 
     // ---- History table ----
@@ -923,9 +1251,218 @@
         downloadCSV(rows.join('\n'), `scan_results_${today()}.csv`);
     }
 
+    // =====================================================================
+    // Room log: record every EP tag in a room. Needs no target list; the
+    // ServiceNow assets export is required; every scan is checked against it.
+    // =====================================================================
+    const ROOM_KEY = 'assetScanner.rooms.v1';
+    let roomLog = [];      // { id, room, ep, time, date }
+    let roomSeq = 0;
+    const roomKey = name => name.trim().toUpperCase();
+    const currentRoom = () => $('roomName').value.trim();
+
+    // CI lookup is done live, so loading the export later fills in earlier scans too
+    function lookup(ep) {
+        if (!almLoaded) return { ci: '', inSN: null };
+        if (!almRecords[ep]) return { ci: '', inSN: false };
+        return { ci: (almMap[ep] || []).join(' | '), inSN: true };
+    }
+
+    function saveRooms() {
+        try { localStorage.setItem(ROOM_KEY, JSON.stringify({ roomLog, room: currentRoom(), view: activeView })); }
+        catch (e) { toast('Could not save the room log in this browser.'); }
+    }
+
+    function restoreRooms() {
+        try {
+            const s = JSON.parse(localStorage.getItem(ROOM_KEY) || 'null');
+            if (!s) return;
+            roomLog = s.roomLog || [];
+            roomSeq = roomLog.reduce((m, r) => Math.max(m, r.id), 0);
+            $('roomName').value = s.room || '';
+            if (s.view === 'room') setView('room', false);
+        } catch (e) {}
+    }
+
+    // Rooms in order of most recent activity, with a display name and count
+    function roomSummary() {
+        const map = new Map();
+        for (let i = roomLog.length - 1; i >= 0; i--) {
+            const r = roomLog[i], k = roomKey(r.room);
+            if (!map.has(k)) map.set(k, { name: r.room, count: 0, last: i });
+            map.get(k).count++;
+        }
+        return [...map.values()].sort((a, b) => b.last - a.last);
+    }
+
+    function renderRoom(isNew) {
+        const here = roomKey(currentRoom());
+        const rooms = roomSummary();
+        const statuses = roomLog.map(r => lookup(r.ep));
+
+        $('roomStatHere').textContent = roomLog.filter(r => here && roomKey(r.room) === here).length;
+        $('roomStatTotal').textContent = roomLog.length.toLocaleString();
+        $('roomStatRooms').textContent = rooms.length;
+        $('roomStatMissing').textContent = statuses.filter(s => s.inSN === false).length;
+        $('roomExportCount').textContent = roomLog.length;
+
+        $('roomList').innerHTML = rooms.map(r =>
+            `<li class="${roomKey(r.name) === here ? 'active' : ''}" data-room="${esc(r.name)}">${esc(r.name)}<span class="n">${r.count}</span></li>`).join('');
+        $('roomListEmpty').style.display = rooms.length ? 'none' : 'block';
+        $('roomNames').innerHTML = rooms.map(r => `<option value="${esc(r.name)}">`).join('');
+
+        const sel = $('roomFilter'), keep = sel.value;
+        sel.innerHTML = '<option value="">All rooms</option>' +
+            rooms.map(r => `<option value="${esc(roomKey(r.name))}">${esc(r.name)} (${r.count})</option>`).join('');
+        sel.value = rooms.some(r => roomKey(r.name) === keep) ? keep : '';
+
+        // Tags that show up in more than one room
+        const roomsByEp = {};
+        roomLog.forEach(r => (roomsByEp[r.ep] ||= new Set()).add(r.room));
+
+        const q = $('roomSearch').value.trim().toUpperCase();
+        const rows = [];
+        for (let i = roomLog.length - 1; i >= 0; i--) {
+            const r = roomLog[i], s = statuses[i];
+            if (sel.value && roomKey(r.room) !== sel.value) continue;
+            if (q && !r.ep.includes(q) && !s.ci.toUpperCase().includes(q)) continue;
+            const chip = s.inSN === true ? '<span class="chip match">In ServiceNow</span>'
+                : s.inSN === false ? '<span class="chip missing">Not in ServiceNow</span>'
+                : '<span class="chip logged">Logged</span>';
+            const others = [...roomsByEp[r.ep]].filter(n => roomKey(n) !== roomKey(r.room));
+            const also = others.length ? `<span class="also" title="Also logged in ${esc(others.join(', '))}">also in ${esc(others.join(', '))}</span>` : '';
+            rows.push(`<tr class="${isNew && i === roomLog.length - 1 ? 'new' : ''}">
+                <td class="time">${esc(r.time)}</td>
+                <td>${esc(r.room)}</td>
+                <td class="mono"><strong>${esc(r.ep)}</strong></td>
+                <td class="mono">${esc(s.ci || '—')}</td>
+                <td>${chip}${also}</td>
+                <td><button class="row-del" type="button" data-id="${r.id}" title="Remove this entry">&times;</button></td>
+            </tr>`);
+        }
+        $('roomBody').innerHTML = rows.join('');
+        const empty = $('roomEmpty');
+        empty.style.display = rows.length ? 'none' : 'block';
+        empty.textContent = roomLog.length ? 'No entries match this filter.' : 'Nothing logged yet.';
+    }
+
+    roomScanInput.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter') return;
+        const scanned = this.value.replace(/^\*+/, '').trim().toUpperCase();
+        this.value = '';
+        if (!scanned) return;
+        if (!almLoaded) { toast('Load the ServiceNow assets export first.'); return; }
+        const room = currentRoom();
+        if (!room) { toast('Enter a room name first.'); $('roomName').focus(); return; }
+
+        const dup = roomLog.find(r => r.ep === scanned && roomKey(r.room) === roomKey(room));
+        if (dup) {
+            showResult('dup', 'Already logged in this room',
+                `<div class="row"><span class="tag-pill">${esc(scanned)}</span> was logged in <strong>${esc(dup.room)}</strong> at ${esc(dup.time)}. Not added again.</div>`, 'roomResultBox');
+            showAssetPopup(scanned, 'dup', `Already logged in ${room}`);
+            return;
+        }
+
+        const now = new Date();
+        roomLog.push({ id: ++roomSeq, room, ep: scanned, time: now.toLocaleTimeString(), date: now.toLocaleString() });
+        const s = lookup(scanned);
+        const elsewhere = [...new Set(roomLog.filter(r => r.ep === scanned && roomKey(r.room) !== roomKey(room)).map(r => r.room))];
+        const alsoRow = elsewhere.length ? `<div class="row">Also logged in <strong>${esc(elsewhere.join(', '))}</strong>.</div>` : '';
+
+        if (s.inSN) {
+            const ciPill = s.ci ? ` &rarr; <span class="tag-pill">${esc(s.ci)}</span>` : '';
+            showResult('found', `Logged in ${esc(room)} — asset tag matches`,
+                `<div class="row"><span class="tag-pill">${esc(scanned)}</span>${ciPill}</div>${alsoRow}`, 'roomResultBox');
+            playSound(dingSound, 880);
+            if (almMap[scanned]) navigator.clipboard?.writeText(almMap[scanned][0]).catch(() => {});
+            showAssetPopup(scanned, 'found', `Logged in ${room}`, elsewhere);
+        } else {
+            showResult('missing', `Logged in ${esc(room)} — not in ServiceNow`,
+                `<div class="row"><span class="tag-pill">${esc(scanned)}</span> has no matching <code>asset_tag</code> in the export.</div>${alsoRow}`, 'roomResultBox');
+            playSound(donkSound, 180);
+            showAssetPopup(scanned, 'missing', `Logged in ${room}`, elsewhere);
+        }
+        renderRoom(true);
+        saveRooms();
+    });
+
+    $('roomName').addEventListener('input', () => { renderRoom(false); updateListen(); });
+    $('roomName').addEventListener('change', saveRooms);
+    $('roomName').addEventListener('keydown', e => { if (e.key === 'Enter' && currentRoom()) { e.preventDefault(); roomScanInput.focus(); } });
+    $('roomFilter').addEventListener('change', () => renderRoom(false));
+    $('roomSearch').addEventListener('input', () => renderRoom(false));
+
+    $('roomList').addEventListener('click', e => {
+        const li = e.target.closest('li');
+        if (!li) return;
+        $('roomName').value = li.dataset.room;
+        renderRoom(false); saveRooms(); updateListen();
+        roomScanInput.focus();
+    });
+
+    $('roomBody').addEventListener('click', e => {
+        const b = e.target.closest('.row-del');
+        if (!b) return;
+        const i = roomLog.findIndex(r => r.id === Number(b.dataset.id));
+        if (i < 0) return;
+        const [r] = roomLog.splice(i, 1);
+        renderRoom(false); saveRooms();
+        toast(`Removed ${r.ep} from ${r.room}`);
+        roomScanInput.focus();
+    });
+
+    function exportRoomLog(all) {
+        const room = currentRoom();
+        if (!all && !room) { toast('Enter a room name first.'); return; }
+        const rows = all ? roomLog : roomLog.filter(r => roomKey(r.room) === roomKey(room));
+        if (!rows.length) { toast(all ? 'Nothing logged yet.' : `Nothing logged in ${room} yet.`); return; }
+        // Fixed columns first, then every column from the ServiceNow export (first matching record)
+        const out = [['Room', 'EP_Tag', 'CI_Hostname', 'In_ServiceNow', 'Time_Logged', ...almHeaders].map(csvField).join(',')];
+        rows.forEach(r => {
+            const s = lookup(r.ep);
+            const inSN = s.inSN === null ? 'Not checked' : s.inSN ? 'Yes' : 'No';
+            const rec = (almRecords[r.ep] || [])[0] || [];
+            out.push([r.room, r.ep, s.ci, inSN, r.date, ...almHeaders.map((_, i) => rec[i] || '')].map(csvField).join(','));
+        });
+        const slug = all ? 'all_rooms' : room.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '');
+        downloadCSV(out.join('\n'), `room_log_${slug}_${today()}.csv`);
+    }
+
+    // ---- View switching ----
+    function setView(view, save = true) {
+        activeView = view;
+        $('checkView').hidden = view !== 'check';
+        $('roomView').hidden = view !== 'room';
+        document.querySelectorAll('#viewTabs button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+        const clear = $('clearBtn');
+        clear.textContent = view === 'room' ? 'Clear room log' : 'Clear session';
+        clear.title = view === 'room' ? 'Delete every room log entry' : 'Clear scans and checkmarks (loaded files stay)';
+        if (view === 'room') { renderRoom(false); (currentRoom() ? roomScanInput : $('roomName')).focus(); }
+        else if (!scanInput.disabled) scanInput.focus();
+        updateListen();
+        if (save) saveRooms();
+    }
+    $('viewTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setView(b.dataset.view); });
+
+    function clearActive() {
+        if (activeView === 'check') return clearSession();
+        if (!roomLog.length) { toast('Nothing to clear.'); return; }
+        if (!confirm(`Delete all ${roomLog.length} room log entries across ${roomSummary().length} rooms? Export first if you need them.`)) { roomScanInput.focus(); return; }
+        roomLog = [];
+        $('roomResultBox').className = 'result idle';
+        $('roomResultBox').innerHTML = ROOM_IDLE_RESULT;
+        renderRoom(false); saveRooms();
+        toast('Room log cleared');
+        roomScanInput.focus();
+    }
+    const ROOM_IDLE_RESULT = $('roomResultBox').innerHTML;
+
     restoreSession();
     renderHistory(false);
     checkReady();
+    restoreRooms();
+    renderRoom(false);
+    updateListen();
 </script>
 </body>
 </html>

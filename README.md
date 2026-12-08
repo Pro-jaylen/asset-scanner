@@ -19,6 +19,17 @@ A single-page tool for checking scanned EP asset tags against a ServiceNow expor
 
 The matched CI is copied to the clipboard on every successful scan.
 
+## Room log
+
+The **Room log** tab records everything in an asset room. It doesn't need the target list.
+
+1. Load the ServiceNow assets export (required). Any number of columns works; the EP tag column is found by its `asset_tag` / `Asset tag` header, and line breaks inside quoted fields are handled.
+2. Type a room or location name, press Enter, and scan EP tags.
+
+Each scanned EP tag is checked against the export's asset tags, and a popup shows every non-empty field ServiceNow has for that asset. Scanning continues while it's open; the next scan replaces it and Esc closes it.
+
+A tag scanned twice in the same room is ignored. A tag logged in more than one room is flagged with "also in". Remove a mistaken entry with ×, switch rooms from the Rooms list, and export one room or all rooms as CSV. Exports include every column from the ServiceNow export.
+
 ## Features
 
 - **Still to find:** target service tags not scanned yet; click one to copy it.
