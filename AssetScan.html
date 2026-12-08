@@ -1,99 +1,479 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <title>GT ServiceNow EP Tag & Update Checker</title>
-    <style>
-        body { font-family: system-ui, -apple-system, sans-serif; max-width: 760px; margin: 40px auto; padding: 20px; background: #f8f9fa; color: #212529; }
-        .card { background: #fff; padding: 24px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 20px; }
-        h2 { margin-top: 0; color: #003057; }
-        .file-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-        .file-box { border: 1px dashed #adb5bd; padding: 14px; border-radius: 8px; background: #fdfdfd; }
-        .status-badge { display: inline-block; margin-top: 6px; font-size: 13px; font-weight: 600; color: #198754; }
-        input[type="text"] { width: 100%; font-size: 26px; padding: 14px; box-sizing: border-box; margin-top: 10px; border: 2px solid #003057; border-radius: 8px; }
-        input[type="text"]:disabled { background: #e9ecef; border-color: #ced4da; }
-        .result { margin-top: 20px; padding: 22px; border-radius: 8px; font-size: 18px; display: none; line-height: 1.5; }
-        .needs-update { background: #d1e7dd; color: #0f5132; border: 2px solid #198754; }
-        .no-update { background: #fff3cd; color: #664d03; border: 2px solid #ffc107; }
-        .not-found { background: #f8d7da; color: #842029; border: 2px solid #dc3545; }
-        .tag-pill { font-family: monospace; font-size: 22px; font-weight: bold; background: rgba(0,0,0,0.07); padding: 2px 8px; border-radius: 4px; }
-        table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
-        th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #dee2e6; }
-        th { background: #f1f3f5; }
-        button { background: #003057; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-size: 14px; }
-        button:hover { background: #004b87; }
-        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: none; align-items: center; justify-content: center; z-index: 1000; }
-        .modal-box { background: #fff; padding: 28px; border-radius: 12px; width: 440px; max-width: 90%; box-shadow: 0 8px 30px rgba(0,0,0,0.3); border-top: 6px solid #dc3545; }
-        .modal-box h3 { margin: 0 0 8px; color: #842029; }
-        .modal-box input[type="text"] { font-size: 22px; }
-        .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; }
-        .modal-actions .skip { background: #6c757d; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GT ServiceNow EP Tag & Update Checker</title>
+<style>
+    :root {
+        --bg: #f3f5f9;
+        --surface: #ffffff;
+        --surface-2: #f7f9fc;
+        --border: #e2e7ef;
+        --text: #0f1b2d;
+        --muted: #5d6879;
+        --brand: #003057;
+        --brand-2: #1a4f8b;
+        --gold: #b3a369;
+        --ok: #15803d;   --ok-bg: #e7f6ec;   --ok-line: #9fd8b3;
+        --warn: #a15c07; --warn-bg: #fff5e0; --warn-line: #f2cf8a;
+        --bad: #b42323;  --bad-bg: #fdecec;  --bad-line: #f2abab;
+        --radius: 14px;
+        --shadow: 0 1px 2px rgba(15,27,45,.05), 0 4px 16px rgba(15,27,45,.06);
+        --mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+        color-scheme: light dark;
+    }
+    @media (prefers-color-scheme: dark) {
+        :root {
+            --bg: #0c1320;
+            --surface: #131c2c;
+            --surface-2: #182336;
+            --border: #25324a;
+            --text: #e6ecf5;
+            --muted: #93a0b5;
+            --brand: #7fb0ea;
+            --brand-2: #a3c6f0;
+            --ok: #4ade80;   --ok-bg: rgba(74,222,128,.10);  --ok-line: rgba(74,222,128,.35);
+            --warn: #fbbf24; --warn-bg: rgba(251,191,36,.10); --warn-line: rgba(251,191,36,.35);
+            --bad: #f87171;  --bad-bg: rgba(248,113,113,.10); --bad-line: rgba(248,113,113,.35);
+            --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 16px rgba(0,0,0,.25);
+        }
+    }
+
+    * { box-sizing: border-box; }
+    body {
+        margin: 0;
+        font: 15px/1.5 "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        -webkit-font-smoothing: antialiased;
+    }
+    code, .mono { font-family: var(--mono); }
+
+    /* ---------- Top bar ---------- */
+    .topbar {
+        background: #003057;
+        color: #fff;
+        border-bottom: 3px solid var(--gold);
+    }
+    .topbar-inner {
+        max-width: 1180px; margin: 0 auto; padding: 14px 24px;
+        display: flex; align-items: center; gap: 14px;
+    }
+    .logo {
+        width: 38px; height: 38px; border-radius: 10px;
+        display: grid; place-items: center;
+        background: var(--gold); color: #003057; font-weight: 800; letter-spacing: -.5px;
+    }
+    .topbar h1 { font-size: 18px; margin: 0; font-weight: 650; }
+    .topbar p { margin: 0; font-size: 13px; opacity: .75; }
+    .topbar .spacer { flex: 1; }
+    .listen {
+        display: inline-flex; align-items: center; gap: 8px;
+        font-size: 13px; padding: 6px 12px; border-radius: 999px;
+        background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.18);
+        color: #fff; cursor: pointer;
+    }
+    .listen .dot { width: 8px; height: 8px; border-radius: 50%; background: #94a3b8; }
+    .listen.on .dot { background: #4ade80; box-shadow: 0 0 0 4px rgba(74,222,128,.25); }
+    .listen.off .dot { background: #fbbf24; }
+
+    /* ---------- Layout ---------- */
+    main {
+        max-width: 1180px; margin: 0 auto; padding: 24px;
+        display: grid; gap: 20px;
+        grid-template-columns: minmax(0, 1fr) 320px;
+        grid-template-areas:
+            "sources sources"
+            "scan    stats"
+            "history history";
+    }
+    main > * { min-width: 0; }
+    .drop-text { min-width: 0; overflow-wrap: anywhere; }
+    #sources { grid-area: sources; }
+    #scanCard { grid-area: scan; }
+    #stats { grid-area: stats; }
+    #history { grid-area: history; }
+    @media (max-width: 900px) {
+        main { grid-template-columns: 1fr; grid-template-areas: "sources" "scan" "stats" "history"; }
+    }
+
+    .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        padding: 20px;
+    }
+    .card-title {
+        display: flex; align-items: center; gap: 10px;
+        font-size: 13px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em;
+        color: var(--muted); margin: 0 0 14px;
+    }
+    .step {
+        width: 22px; height: 22px; border-radius: 50%;
+        display: inline-grid; place-items: center;
+        background: var(--surface-2); border: 1px solid var(--border);
+        font-size: 12px; color: var(--text);
+    }
+
+    /* ---------- Drop zones ---------- */
+    .drops { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 640px) { .drops { grid-template-columns: 1fr; } }
+    .drop {
+        position: relative;
+        display: flex; align-items: center; gap: 14px;
+        padding: 16px; border-radius: 12px;
+        border: 1.5px dashed var(--border);
+        background: var(--surface-2);
+        cursor: pointer;
+        transition: border-color .15s, background .15s;
+    }
+    .drop:hover, .drop.drag { border-color: var(--brand-2); }
+    .drop.drag { background: color-mix(in srgb, var(--brand-2) 8%, var(--surface-2)); }
+    .drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    .drop-icon {
+        flex: none; width: 42px; height: 42px; border-radius: 10px;
+        display: grid; place-items: center;
+        background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+    }
+    .drop-text strong { display: block; font-size: 15px; }
+    .drop-text small { color: var(--muted); }
+    .drop .meta { font-size: 13px; color: var(--muted); }
+    .drop.loaded { border-style: solid; border-color: var(--ok-line); background: var(--ok-bg); }
+    .drop.loaded .drop-icon { color: var(--ok); border-color: var(--ok-line); }
+    .drop.loaded .meta { color: var(--ok); font-weight: 600; }
+    .drop.loaded small { display: none; }
+
+    /* ---------- Scanner ---------- */
+    .scan-wrap { position: relative; }
+    .scan-wrap svg {
+        position: absolute; left: 18px; top: 50%; transform: translateY(-50%);
+        color: var(--muted); pointer-events: none;
+    }
+    #scanInput {
+        width: 100%;
+        font: 600 28px/1.2 var(--mono);
+        letter-spacing: .04em;
+        padding: 18px 18px 18px 60px;
+        border-radius: 12px;
+        border: 2px solid var(--border);
+        background: var(--surface-2);
+        color: var(--text);
+        outline: none;
+        transition: border-color .15s, box-shadow .15s;
+    }
+    #scanInput::placeholder { font: 400 17px/1.2 "Segoe UI", system-ui, sans-serif; letter-spacing: 0; color: var(--muted); }
+    #scanInput:focus { border-color: var(--brand-2); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand-2) 18%, transparent); background: var(--surface); }
+    #scanInput:disabled { opacity: .6; cursor: not-allowed; }
+    .hint { margin-top: 8px; font-size: 13px; color: var(--muted); }
+
+    .result {
+        margin-top: 18px; padding: 18px 20px; border-radius: 12px;
+        display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; align-items: start;
+        border: 1px solid var(--border); background: var(--surface-2);
+    }
+    .result.flash { animation: pop .35s ease-out; }
+    @keyframes pop { from { transform: scale(.985); opacity: .4; } to { transform: none; opacity: 1; } }
+    .result .r-icon {
+        grid-row: span 2;
+        width: 48px; height: 48px; border-radius: 12px;
+        display: grid; place-items: center; color: #fff; background: var(--muted);
+    }
+    .result .r-title { font-weight: 700; font-size: 17px; }
+    .result .r-body { color: var(--text); font-size: 15px; }
+    .result .r-body .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+    .result.idle .r-title { color: var(--muted); font-weight: 600; }
+    .result.needs-update { background: var(--ok-bg); border-color: var(--ok-line); }
+    .result.needs-update .r-icon { background: var(--ok); }
+    .result.needs-update .r-title { color: var(--ok); }
+    .result.no-update { background: var(--warn-bg); border-color: var(--warn-line); }
+    .result.no-update .r-icon { background: var(--warn); }
+    .result.no-update .r-title { color: var(--warn); }
+    .result.not-found { background: var(--bad-bg); border-color: var(--bad-line); }
+    .result.not-found .r-icon { background: var(--bad); }
+    .result.not-found .r-title { color: var(--bad); }
+    @media (prefers-color-scheme: dark) { .result .r-icon { color: #0c1320; } }
+
+    .tag-pill {
+        font-family: var(--mono); font-weight: 700; font-size: 15px;
+        padding: 3px 9px; border-radius: 6px;
+        background: var(--surface); border: 1px solid var(--border);
+    }
+
+    /* ---------- Stats ---------- */
+    #stats { display: grid; gap: 12px; align-content: start; }
+    .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .tile { padding: 14px 16px; }
+    .tile .label { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+    .tile .value { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; margin-top: 2px; }
+    .tile.ok .value { color: var(--ok); }
+    .tile.warn .value { color: var(--warn); }
+    .tile.bad .value { color: var(--bad); }
+    .progress-head { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+    .progress-head strong { color: var(--text); font-variant-numeric: tabular-nums; }
+    .bar { height: 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; }
+    .bar > span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--ok), color-mix(in srgb, var(--ok) 70%, #fff)); transition: width .4s ease; }
+
+    /* ---------- Still to find ---------- */
+    .remaining ul { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow: auto; }
+    .remaining li {
+        display: flex; justify-content: space-between; align-items: center; gap: 8px;
+        padding: 6px 8px; border-radius: 8px; cursor: pointer;
+        font-family: var(--mono); font-size: 14px; font-weight: 600;
+    }
+    .remaining li:hover { background: var(--surface-2); }
+    .remaining li .flag { font-family: inherit; font-size: 11px; font-weight: 600; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; }
+    .remaining-empty { font-size: 13px; color: var(--muted); padding: 4px 0; }
+    .remaining-empty.done { color: var(--ok); font-weight: 600; }
+
+    /* ---------- History ---------- */
+    .history-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 14px; }
+    .history-head .card-title { margin: 0; }
+    .history-head .spacer { flex: 1; }
+    .seg { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); }
+    .seg button {
+        border: 0; background: transparent; color: var(--muted);
+        font: inherit; font-size: 13px; font-weight: 600;
+        padding: 6px 12px; border-radius: 7px; cursor: pointer;
+    }
+    .seg button.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+    .search {
+        font: inherit; font-size: 14px; padding: 7px 12px; border-radius: 9px;
+        border: 1px solid var(--border); background: var(--surface-2); color: var(--text); width: 200px;
+    }
+    .exports { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+
+    .btn {
+        display: inline-flex; align-items: center; gap: 8px;
+        font: inherit; font-size: 13.5px; font-weight: 600;
+        padding: 8px 14px; border-radius: 9px; cursor: pointer;
+        border: 1px solid var(--border); background: var(--surface); color: var(--text);
+        transition: background .15s, border-color .15s, transform .05s;
+    }
+    .btn:hover { border-color: var(--brand-2); }
+    .btn:active { transform: translateY(1px); }
+    .btn.primary { background: #003057; border-color: #003057; color: #fff; }
+    .btn.primary:hover { background: #1a4f8b; }
+    .btn .count {
+        min-width: 22px; padding: 0 6px; border-radius: 999px; font-size: 12px; text-align: center;
+        background: var(--surface-2); border: 1px solid var(--border); font-variant-numeric: tabular-nums;
+    }
+    .btn.ok   { color: var(--ok); }
+    .btn.bad  { color: var(--bad); }
+
+    .table-wrap { border: 1px solid var(--border); border-radius: 12px; overflow: auto; max-height: 460px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th {
+        position: sticky; top: 0; z-index: 1;
+        background: var(--surface-2); color: var(--muted);
+        font-size: 12px; text-transform: uppercase; letter-spacing: .05em; font-weight: 650;
+    }
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr:hover { background: var(--surface-2); }
+    tbody tr.new { animation: rowIn .6s ease-out; }
+    @keyframes rowIn { from { background: color-mix(in srgb, var(--brand-2) 14%, transparent); } }
+    td.mono { font-family: var(--mono); }
+    td.time { color: var(--muted); font-variant-numeric: tabular-nums; }
+    .chip {
+        display: inline-flex; align-items: center; gap: 6px;
+        font-size: 12.5px; font-weight: 600; padding: 3px 10px; border-radius: 999px;
+        border: 1px solid var(--border);
+    }
+    .chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .chip.match   { color: var(--ok);   background: var(--ok-bg);   border-color: var(--ok-line); }
+    .chip.nolist  { color: var(--warn); background: var(--warn-bg); border-color: var(--warn-line); }
+    .chip.missing { color: var(--bad);  background: var(--bad-bg);  border-color: var(--bad-line); }
+    .empty { padding: 36px; text-align: center; color: var(--muted); }
+
+    /* ---------- Modal ---------- */
+    dialog {
+        width: 460px; max-width: calc(100% - 32px);
+        border: 1px solid var(--border); border-radius: 16px; padding: 0;
+        background: var(--surface); color: var(--text);
+        box-shadow: 0 24px 60px rgba(0,0,0,.35);
+    }
+    dialog::backdrop { background: rgba(8,14,26,.55); backdrop-filter: blur(3px); }
+    dialog[open] { animation: dlg .18s ease-out; }
+    @keyframes dlg { from { transform: translateY(8px) scale(.98); opacity: 0; } }
+    .dlg-head { padding: 20px 22px 0; display: flex; gap: 14px; align-items: center; }
+    .dlg-head .r-icon { width: 42px; height: 42px; border-radius: 11px; display: grid; place-items: center; background: var(--bad-bg); color: var(--bad); border: 1px solid var(--bad-line); }
+    .dlg-head h3 { margin: 0; font-size: 18px; }
+    .dlg-head p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+    .dlg-body { padding: 18px 22px; }
+    .dlg-body label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+    #assetTagInput {
+        width: 100%; font: 600 22px/1.2 var(--mono); padding: 12px 14px;
+        border-radius: 10px; border: 2px solid var(--border); background: var(--surface-2); color: var(--text); outline: none;
+    }
+    #assetTagInput::placeholder { font: 400 15px/1.2 "Segoe UI", system-ui, sans-serif; color: var(--muted); }
+    #assetTagInput:focus { border-color: var(--brand-2); background: var(--surface); }
+    .dlg-actions { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 22px 20px; border-top: 1px solid var(--border); background: var(--surface-2); }
+    kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border-radius: 4px; border: 1px solid currentColor; opacity: .7; }
+
+    /* ---------- Toast ---------- */
+    .toast {
+        position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px);
+        background: #0f1b2d; color: #fff; padding: 10px 16px; border-radius: 10px;
+        font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.25);
+        opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+</style>
 </head>
 <body>
 
-<div class="card">
-    <h2>GT Asset Scanner &amp; Update Checker</h2>
-    <div class="file-grid">
-        <div class="file-box">
-            <label><strong>1. Load ServiceNow Export</strong><br><small><code>alm_asset.csv</code></small></label><br><br>
-            <input type="file" id="almFile" accept=".csv" />
-            <div id="almStatus" class="status-badge"></div>
-        </div>
-        <div class="file-box">
-            <label><strong>2. Load Target Check List</strong><br><small><code>Need to be updated(Sheet1).csv</code></small></label><br><br>
-            <input type="file" id="targetFile" accept=".csv" />
-            <div id="targetStatus" class="status-badge"></div>
-        </div>
-    </div>
-
-    <div style="margin-top: 22px;">
-        <label for="scanInput"><strong>3. Scan EP Barcode</strong> (Auto-copies matched CI/Service Tag to clipboard)</label>
-        <input type="text" id="scanInput" placeholder="Load both CSVs to enable scanner..." disabled />
-    </div>
-
-    <div id="resultBox" class="result"></div>
-</div>
-
-<div class="card">
-    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-        <strong>Scan History (<span id="scanCount">0</span>)</strong>
+<header class="topbar">
+    <div class="topbar-inner">
+        <div class="logo">GT</div>
         <div>
-            <button onclick="exportMatched()" style="background:#198754;">Download Matched (<span id="matchedCount">0</span>)</button>
-            <button onclick="exportChecked()" style="background:#198754;">Download Target List with &#10003;</button>
-            <button onclick="exportMissing()" style="background:#842029;">Download Not-In-ServiceNow (<span id="missingCount">0</span>)</button>
-            <button onclick="exportLog()">Download Scan Log (.csv)</button>
+            <h1>Asset Scanner</h1>
+            <p>ServiceNow EP tag &amp; update checker</p>
         </div>
+        <div class="spacer"></div>
+        <button class="listen" id="clearBtn" type="button" onclick="clearSession()" title="Clear scans and checkmarks (loaded files stay)">Clear session</button>
+        <button class="listen off" id="listenChip" type="button" title="Click to focus the scanner">
+            <span class="dot"></span><span id="listenText">Load both files to start</span>
+        </button>
     </div>
-    <table>
-        <thead>
-            <tr>
-                <th>Time</th>
-                <th>Scanned EP Tag</th>
-                <th>ServiceNow CI / Hostname</th>
-                <th>Target List Status</th>
-            </tr>
-        </thead>
-        <tbody id="historyBody"></tbody>
-    </table>
-</div>
+</header>
 
-<div id="assetModal" class="modal-overlay">
-    <div class="modal-box">
-        <h3>Not in ServiceNow</h3>
-        <div>EP Tag: <span class="tag-pill" id="modalEp"></span></div>
-        <label for="assetTagInput" style="display:block; margin-top:14px;"><strong>Enter the asset tag</strong></label>
-        <input type="text" id="assetTagInput" placeholder="Type or scan asset tag, press Enter..." autocomplete="off" />
-        <div class="modal-actions">
-            <button class="skip" onclick="closeAssetModal(false)">Skip (Esc)</button>
-            <button onclick="closeAssetModal(true)">Save (Enter)</button>
+<main>
+    <!-- 1 & 2: data sources -->
+    <section class="card" id="sources">
+        <h2 class="card-title">Data sources</h2>
+        <div class="drops">
+            <label class="drop" id="almDrop">
+                <input type="file" id="almFile" accept=".csv" />
+                <div class="drop-icon">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>
+                </div>
+                <div class="drop-text">
+                    <strong>1. ServiceNow export</strong>
+                    <small><code>alm_asset.csv</code></small>
+                    <div class="meta" id="almStatus">Click or drop a CSV here</div>
+                </div>
+            </label>
+            <label class="drop" id="targetDrop">
+                <input type="file" id="targetFile" accept=".csv" />
+                <div class="drop-icon">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg>
+                </div>
+                <div class="drop-text">
+                    <strong>2. Target check list</strong>
+                    <small><code>Need to be updated(Sheet1).csv</code></small>
+                    <div class="meta" id="targetStatus">Click or drop a CSV here</div>
+                </div>
+            </label>
+        </div>
+    </section>
+
+    <!-- 3: scanner -->
+    <section class="card" id="scanCard">
+        <h2 class="card-title"><span class="step">3</span> Scan EP barcode</h2>
+        <div class="scan-wrap">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>
+            <input type="text" id="scanInput" placeholder="Load both CSVs to enable the scanner…" autocomplete="off" spellcheck="false" disabled />
+        </div>
+        <div class="hint">The matched CI / service tag is copied to your clipboard automatically.</div>
+
+        <div id="resultBox" class="result idle">
+            <div class="r-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01" stroke-linecap="round"/></svg>
+            </div>
+            <div class="r-title">Waiting for a scan</div>
+            <div class="r-body">Results show here: green means it's on the update list, amber means it's in ServiceNow but not on the list, red means it isn't in ServiceNow.</div>
+        </div>
+    </section>
+
+    <!-- stats -->
+    <aside id="stats">
+        <div class="tiles">
+            <div class="card tile"><div class="label">Scanned</div><div class="value" id="scanCount">0</div></div>
+            <div class="card tile ok"><div class="label">On list</div><div class="value" id="statMatched">0</div></div>
+            <div class="card tile warn"><div class="label">Not on list</div><div class="value" id="statNoList">0</div></div>
+            <div class="card tile bad"><div class="label">Not in SN</div><div class="value" id="statMissing">0</div></div>
+        </div>
+        <div class="card">
+            <div class="progress-head"><span>Target list checked</span><strong id="progressText">0 / 0</strong></div>
+            <div class="bar"><span id="progressBar"></span></div>
+        </div>
+        <div class="card remaining">
+            <div class="progress-head"><span>Still to find</span><strong id="remainingCount">0</strong></div>
+            <ul id="remainingList"></ul>
+            <div class="remaining-empty" id="remainingEmpty">Load the target list to see what's left.</div>
+        </div>
+    </aside>
+
+    <!-- history -->
+    <section class="card" id="history">
+        <div class="history-head">
+            <h2 class="card-title">Scan history</h2>
+            <div class="spacer"></div>
+            <div class="seg" id="filterSeg">
+                <button type="button" data-f="all" class="active">All</button>
+                <button type="button" data-f="match">On list</button>
+                <button type="button" data-f="nolist">Not on list</button>
+                <button type="button" data-f="missing">Not in SN</button>
+            </div>
+            <input type="search" class="search" id="historySearch" placeholder="Search tag or CI…" />
+        </div>
+        <div class="exports">
+            <button class="btn ok" type="button" onclick="exportMatched()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+                Matched <span class="count" id="matchedCount">0</span>
+            </button>
+            <button class="btn ok" type="button" onclick="exportChecked()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+                Target list with &#10003;
+            </button>
+            <button class="btn bad" type="button" onclick="exportMissing()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+                Not in ServiceNow <span class="count" id="missingCount">0</span>
+            </button>
+            <button class="btn" type="button" onclick="exportLog()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+                Full scan log
+            </button>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr><th>Time</th><th>Scanned EP tag</th><th>ServiceNow CI / hostname</th><th>Target list status</th></tr>
+                </thead>
+                <tbody id="historyBody"></tbody>
+            </table>
+            <div class="empty" id="historyEmpty">No scans yet.</div>
+        </div>
+    </section>
+</main>
+
+<dialog id="assetModal">
+    <div class="dlg-head">
+        <div class="r-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+        </div>
+        <div>
+            <h3>Not in ServiceNow</h3>
+            <p>EP tag <span class="tag-pill" id="modalEp"></span></p>
         </div>
     </div>
-</div>
+    <div class="dlg-body">
+        <label for="assetTagInput">Enter the asset tag</label>
+        <input type="text" id="assetTagInput" placeholder="Type or scan, then press Enter" autocomplete="off" spellcheck="false" />
+    </div>
+    <div class="dlg-actions">
+        <button class="btn" type="button" onclick="closeAssetModal(false)">Skip <kbd>Esc</kbd></button>
+        <button class="btn primary" type="button" onclick="closeAssetModal(true)">Save <kbd>Enter</kbd></button>
+    </div>
+</dialog>
+
+<div class="toast" id="toast"></div>
 
 <script>
-    let almMap = {};       // EP_TAG -> Array of CI strings
-    let targetMap = {};    // SERVICE_TAG -> Boolean/Status string
+    let almMap = {};            // EP_TAG -> Array of CI strings
+    let targetMap = {};         // SERVICE_TAG -> flag string
     let almLoaded = false;
     let targetLoaded = false;
     let scanLogs = [];
@@ -101,15 +481,20 @@
     let targetRawLines = [];    // original data lines of target CSV (kept so we can re-export with checkmarks)
     let checkedSet = new Set(); // service tags that have been scanned/matched
     let matchedList = [];       // scans that matched the update list
-    let missingList = [];  // EP tags not found in ServiceNow (deduped)
+    let missingList = [];       // EP tags not found in ServiceNow (deduped)
+    let historyFilter = 'all';
 
-    // ---- Sounds: put ding.mp3 and donk.mp3 in the same folder as this HTML file ----
+    const $ = id => document.getElementById(id);
+    const scanInput = $('scanInput');
+    const IDLE_RESULT = $('resultBox').innerHTML;
+
+    // ---- Sounds: ding.mp3 and donk.mp3 live next to this HTML file ----
     const dingSound = new Audio('ding.mp3');
     const donkSound = new Audio('donk.mp3');
     dingSound.preload = 'auto';
     donkSound.preload = 'auto';
 
-    // Backup beep (only used if the mp3 file is missing or fails to play)
+    // Backup beep, used only if an mp3 is missing or fails to play
     function fallbackBeep(freq) {
         try {
             const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -128,12 +513,23 @@
         audio.play().catch(() => fallbackBeep(fallbackFreq));
     }
 
+    function esc(s) {
+        return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function csvField(s) {
+        return '"' + String(s ?? '').replace(/"/g, '""') + '"';
+    }
+
     function parseCSVLine(line) {
         const result = [];
         let cur = '', inQuotes = false;
         for (let i = 0; i < line.length; i++) {
             const ch = line[i];
-            if (ch === '"') { inQuotes = !inQuotes; }
+            if (ch === '"') {
+                if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+                else inQuotes = !inQuotes;
+            }
             else if (ch === ',' && !inQuotes) { result.push(cur.trim()); cur = ''; }
             else { cur += ch; }
         }
@@ -141,22 +537,146 @@
         return result;
     }
 
+    let toastTimer;
+    function toast(msg) {
+        const t = $('toast');
+        t.textContent = msg;
+        t.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+    }
+
+    // ---- Scanner focus indicator: a barcode scan goes nowhere if the field loses focus ----
+    function updateListen() {
+        const chip = $('listenChip'), text = $('listenText');
+        if (!(almLoaded && targetLoaded)) {
+            chip.className = 'listen off'; text.textContent = 'Load both files to start'; return;
+        }
+        const on = document.activeElement === scanInput;
+        chip.className = 'listen ' + (on ? 'on' : 'off');
+        text.textContent = on ? 'Scanner ready' : 'Click to resume scanning';
+    }
+    scanInput.addEventListener('focus', updateListen);
+    scanInput.addEventListener('blur', updateListen);
+    $('listenChip').addEventListener('click', () => { if (!scanInput.disabled) scanInput.focus(); });
+
     function checkReady() {
         if (almLoaded && targetLoaded) {
-            const input = document.getElementById('scanInput');
-            input.disabled = false;
-            input.placeholder = "Ready — scan EP tag now (e.g., EP1003467)...";
-            input.focus();
+            scanInput.disabled = false;
+            scanInput.placeholder = 'Ready — scan an EP tag (e.g. EP1003467)';
+            scanInput.focus();
+        }
+        updateListen();
+        updateStats();
+    }
+
+    function updateStats() {
+        const counts = { match: 0, nolist: 0, missing: 0 };
+        scanLogs.forEach(l => counts[l.type]++);
+        $('scanCount').textContent = scanLogs.length.toLocaleString();
+        $('statMatched').textContent = counts.match.toLocaleString();
+        $('statNoList').textContent = counts.nolist.toLocaleString();
+        $('statMissing').textContent = counts.missing.toLocaleString();
+        $('matchedCount').textContent = matchedList.length;
+        $('missingCount').textContent = missingList.length;
+        const total = targetRawLines.length;
+        const done = targetRawLines.filter(r => checkedSet.has(r.st)).length;
+        $('progressText').textContent = `${done} / ${total}`;
+        $('progressBar').style.width = total ? (done / total * 100) + '%' : '0';
+        renderRemaining();
+    }
+
+    // ---- Target service tags not scanned yet (click one to copy it) ----
+    function renderRemaining() {
+        const left = [...new Set(targetRawLines.map(r => r.st))].filter(st => !checkedSet.has(st));
+        $('remainingCount').textContent = left.length;
+        $('remainingList').innerHTML = left.map(st =>
+            `<li data-st="${esc(st)}" title="Click to copy">${esc(st)}<span class="flag">${esc(targetMap[st])}</span></li>`).join('');
+        const empty = $('remainingEmpty');
+        empty.classList.toggle('done', targetLoaded && left.length === 0);
+        empty.style.display = left.length ? 'none' : 'block';
+        empty.textContent = targetLoaded ? 'Every tag on the list has been found.' : "Load the target list to see what's left.";
+    }
+    $('remainingList').addEventListener('click', e => {
+        const li = e.target.closest('li');
+        if (!li) return;
+        navigator.clipboard?.writeText(li.dataset.st).then(() => toast(`Copied ${li.dataset.st}`)).catch(() => {});
+        scanInput.focus();
+    });
+
+    // ---- File loading (input or drag & drop) ----
+    function readFile(file, cb) {
+        const reader = new FileReader();
+        reader.onload = evt => cb(evt.target.result);
+        reader.readAsText(file, 'windows-1252');
+    }
+
+    function markLoaded(dropId, statusId, info) {
+        $(dropId).classList.add('loaded');
+        $(statusId).textContent = `${info.name} · ${info.msg}`;
+    }
+
+    // ---- Session saving: everything is kept in this browser's localStorage so a refresh loses nothing ----
+    const SESSION_KEY = 'assetScanner.session.v1';
+    const ALM_KEY = 'assetScanner.alm.v1';
+    let almInfo = null, targetInfo = null;
+
+    function saveSession() {
+        try {
+            localStorage.setItem(SESSION_KEY, JSON.stringify({
+                targetInfo, targetHeader, targetRawLines, targetMap,
+                checked: [...checkedSet], scanLogs, matchedList, missingList,
+            }));
+        } catch (e) { toast('Could not save the session in this browser.'); }
+    }
+
+    // The ServiceNow export is large, so it gets its own key; if it doesn't fit, it just has to be reloaded after a refresh
+    function saveAlm() {
+        try { localStorage.setItem(ALM_KEY, JSON.stringify({ almInfo, almMap })); }
+        catch (e) { try { localStorage.removeItem(ALM_KEY); } catch (_) {} toast('ServiceNow export is too big to remember; reload it after a refresh.'); }
+    }
+
+    function restoreSession() {
+        try {
+            const alm = JSON.parse(localStorage.getItem(ALM_KEY) || 'null');
+            if (alm) {
+                almMap = alm.almMap; almInfo = alm.almInfo; almLoaded = true;
+                markLoaded('almDrop', 'almStatus', almInfo);
+            }
+            const s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+            if (s) {
+                ({ targetHeader, targetRawLines, targetMap, scanLogs, matchedList, missingList } = s);
+                checkedSet = new Set(s.checked);
+                if (s.targetInfo) {
+                    targetInfo = s.targetInfo; targetLoaded = true;
+                    markLoaded('targetDrop', 'targetStatus', targetInfo);
+                }
+                if (scanLogs.length) toast(`Restored your last session (${scanLogs.length} scans)`);
+            }
+        } catch (e) {
+            // Storage blocked or data unreadable: start fresh
+            try { localStorage.removeItem(SESSION_KEY); localStorage.removeItem(ALM_KEY); } catch (_) {}
         }
     }
 
-    document.getElementById('almFile').addEventListener('change', function(e) {
-        const file = e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = function(evt) {
+    // Clears scans and checkmarks; the loaded files stay
+    function clearSession() {
+        if (!scanLogs.length && !missingList.length) { toast('Nothing to clear.'); return; }
+        if (!confirm(`Clear ${scanLogs.length} scans and all checkmarks? Export anything you need first.`)) { scanInput.focus(); return; }
+        scanLogs = []; matchedList = []; missingList = []; checkedSet = new Set();
+        saveSession();
+        $('resultBox').className = 'result idle';
+        $('resultBox').innerHTML = IDLE_RESULT;
+        renderHistory(false);
+        updateStats();
+        toast('Session cleared');
+        scanInput.focus();
+    }
+
+    function loadAlm(file) {
+        readFile(file, text => {
             almMap = {};
-            const lines = evt.target.result.split(/\r?\n/);
+            const lines = text.split(/\r?\n/);
             let count = 0;
             for (let i = 1; i < lines.length; i++) {
                 if (!lines[i].trim()) continue;
@@ -172,22 +692,20 @@
                 }
             }
             almLoaded = true;
-            document.getElementById('almStatus').textContent = `Loaded ${count.toLocaleString()} mapped assets`;
+            almInfo = { name: file.name, msg: `${count.toLocaleString()} mapped assets` };
+            markLoaded('almDrop', 'almStatus', almInfo);
+            saveAlm();
             checkReady();
-        };
-        reader.readAsText(file, 'windows-1252');
-    });
+        });
+    }
 
-    document.getElementById('targetFile').addEventListener('change', function(e) {
-        const file = e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = function(evt) {
+    function loadTarget(file) {
+        readFile(file, text => {
             targetMap = {};
             targetRawLines = [];
             checkedSet = new Set();
-            targetHeader = evt.target.result.split(/\r?\n/)[0] || '';
-            const lines = evt.target.result.split(/\r?\n/);
+            const lines = text.split(/\r?\n/);
+            targetHeader = lines[0] || '';
             let count = 0;
             for (let i = 1; i < lines.length; i++) {
                 if (!lines[i].trim()) continue;
@@ -199,33 +717,59 @@
                 count++;
             }
             targetLoaded = true;
-            document.getElementById('targetStatus').textContent = `Loaded ${count} target service tags`;
+            targetInfo = { name: file.name, msg: `${count} target service tags` };
+            markLoaded('targetDrop', 'targetStatus', targetInfo);
+            saveSession();
             checkReady();
-        };
-        reader.readAsText(file, 'windows-1252');
-    });
+        });
+    }
 
-    document.getElementById('scanInput').addEventListener('keydown', function(e) {
+    function wireDrop(dropId, inputId, loader) {
+        const drop = $(dropId);
+        $(inputId).addEventListener('change', e => { if (e.target.files[0]) loader(e.target.files[0]); });
+        ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('drag'); }));
+        ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('drag'); }));
+        drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) loader(f); });
+    }
+    wireDrop('almDrop', 'almFile', loadAlm);
+    wireDrop('targetDrop', 'targetFile', loadTarget);
+
+    // ---- Result panel ----
+    const ICONS = {
+        match:   '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>',
+        nolist:  '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 12h12"/></svg>',
+        missing: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg>',
+    };
+    const RESULT_CLASS = { match: 'needs-update', nolist: 'no-update', missing: 'not-found' };
+
+    function showResult(type, title, bodyHtml) {
+        const box = $('resultBox');
+        box.className = 'result ' + RESULT_CLASS[type];
+        box.innerHTML = `<div class="r-icon">${ICONS[type]}</div><div class="r-title">${title}</div><div class="r-body">${bodyHtml}</div>`;
+        void box.offsetWidth;          // restart the animation
+        box.classList.add('flash');
+    }
+
+    scanInput.addEventListener('keydown', function (e) {
         if (e.key !== 'Enter') return;
         const scanned = this.value.replace(/^\*+/, '').trim().toUpperCase();
         this.value = '';
         if (!scanned) return;
 
-        const resultBox = document.getElementById('resultBox');
-        resultBox.style.display = 'block';
-
         const cis = almMap[scanned];
         let statusText = '';
         let ciDisplay = 'N/A';
+        let type;
 
         if (!cis || cis.length === 0) {
-            resultBox.className = 'result not-found';
-            resultBox.innerHTML = `<strong>NOT IN SERVICENOW EXPORT</strong><br>Scanned Tag: <span class="tag-pill">${scanned}</span><br>No matching asset_tag found in <code>alm_asset.csv</code>.`;
+            type = 'missing';
+            showResult(type, 'Not in ServiceNow export',
+                `<div class="row">Scanned tag <span class="tag-pill">${esc(scanned)}</span></div>
+                 <div class="row">No matching <code>asset_tag</code> in <code>alm_asset.csv</code>.</div>`);
             statusText = 'NOT IN ALM_ASSET';
             playSound(donkSound, 180);   // DONK: not in ServiceNow
             if (!missingList.some(m => m.ep === scanned)) {
                 missingList.push({ time: new Date().toLocaleString(), ep: scanned, asset: '' });
-                document.getElementById('missingCount').textContent = missingList.length;
             }
             setTimeout(() => openAssetModal(scanned), 50);   // popup to enter asset tag
         } else {
@@ -241,116 +785,147 @@
             }
 
             // Copy primary CI to clipboard
-            navigator.clipboard?.writeText(cis[0]).catch(() => {});
+            navigator.clipboard?.writeText(cis[0]).then(() => toast(`Copied ${cis[0]} to clipboard`)).catch(() => {});
 
+            const ciPills = cis.map(c => `<span class="tag-pill">${esc(c)}</span>`).join(' ');
             if (matchedTarget) {
-                resultBox.className = 'result needs-update';
-                resultBox.innerHTML = `
-                    <strong>MATCH FOUND — IN "NEED TO BE UPDATED" LIST</strong><br>
-                    EP Tag: <span class="tag-pill">${scanned}</span> &rarr; CI: <span class="tag-pill">${ciDisplay}</span><br>
-                    Matched Service Tag: <strong>${matchedTarget.serviceTag}</strong> (Sheet Flag: <strong>${matchedTarget.flag}</strong>)
-                `;
+                type = 'match';
+                showResult(type, 'Match — on the “Need to be updated” list',
+                    `<div class="row"><span class="tag-pill">${esc(scanned)}</span> &rarr; ${ciPills}</div>
+                     <div class="row">Service tag <strong>${esc(matchedTarget.serviceTag)}</strong> · sheet flag <strong>${esc(matchedTarget.flag)}</strong></div>`);
                 statusText = `IN UPDATE LIST (${matchedTarget.serviceTag} / ${matchedTarget.flag})`;
                 playSound(dingSound, 880);   // DING: in ServiceNow AND on update list
                 checkedSet.add(matchedTarget.serviceTag);
                 if (!matchedList.some(m => m.ep === scanned)) {
                     matchedList.push({ time: new Date().toLocaleString(), ep: scanned, ci: ciDisplay, st: matchedTarget.serviceTag, flag: matchedTarget.flag });
-                    document.getElementById('matchedCount').textContent = matchedList.length;
                 }
             } else {
-                resultBox.className = 'result no-update';
-                resultBox.innerHTML = `
-                    <strong>FOUND IN SERVICENOW — NOT ON UPDATE LIST</strong><br>
-                    EP Tag: <span class="tag-pill">${scanned}</span> &rarr; CI: <span class="tag-pill">${ciDisplay}</span><br>
-                    This service tag is <strong>not</strong> in <code>Need to be updated(Sheet1).csv</code>.
-                `;
+                type = 'nolist';
+                showResult(type, 'In ServiceNow — not on the update list',
+                    `<div class="row"><span class="tag-pill">${esc(scanned)}</span> &rarr; ${ciPills}</div>
+                     <div class="row">This service tag isn't in <code>Need to be updated(Sheet1).csv</code>.</div>`);
                 statusText = 'NOT ON UPDATE LIST';
             }
         }
 
         const timeStr = new Date().toLocaleTimeString();
-        scanLogs.unshift({ time: timeStr, ep: scanned, ci: ciDisplay, status: statusText });
-        document.getElementById('scanCount').textContent = scanLogs.length;
-
-        const row = document.createElement('tr');
-        row.innerHTML = `<td>${timeStr}</td><td><strong>${scanned}</strong></td><td>${ciDisplay}</td><td>${statusText}</td>`;
-        document.getElementById('historyBody').prepend(row);
+        scanLogs.unshift({ time: timeStr, ep: scanned, ci: ciDisplay, status: statusText, type });
+        updateStats();
+        renderHistory(true);
+        saveSession();
     });
 
+    // ---- History table ----
+    const CHIP = {
+        match:   l => `<span class="chip match">On list · ${esc(l.status.replace(/^IN UPDATE LIST \((.*)\)$/, '$1'))}</span>`,
+        nolist:  () => '<span class="chip nolist">Not on list</span>',
+        missing: () => '<span class="chip missing">Not in ServiceNow</span>',
+    };
+
+    function renderHistory(isNew) {
+        const q = $('historySearch').value.trim().toUpperCase();
+        const rows = scanLogs.filter(l =>
+            (historyFilter === 'all' || l.type === historyFilter) &&
+            (!q || l.ep.includes(q) || l.ci.toUpperCase().includes(q)));
+        $('historyBody').innerHTML = rows.map((l, i) => `
+            <tr class="${isNew && i === 0 && l === scanLogs[0] ? 'new' : ''}">
+                <td class="time">${esc(l.time)}</td>
+                <td class="mono"><strong>${esc(l.ep)}</strong></td>
+                <td class="mono">${esc(l.ci)}</td>
+                <td>${CHIP[l.type](l)}</td>
+            </tr>`).join('');
+        const empty = $('historyEmpty');
+        empty.style.display = rows.length ? 'none' : 'block';
+        empty.textContent = scanLogs.length ? 'No scans match this filter.' : 'No scans yet.';
+    }
+
+    $('filterSeg').addEventListener('click', e => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        historyFilter = b.dataset.f;
+        document.querySelectorAll('#filterSeg button').forEach(x => x.classList.toggle('active', x === b));
+        renderHistory(false);
+    });
+    $('historySearch').addEventListener('input', () => renderHistory(false));
+
+    // ---- "Not in ServiceNow" asset-tag dialog ----
+    const modal = $('assetModal');
     let modalEp = null;
 
     function openAssetModal(ep) {
         modalEp = ep;
         const entry = missingList.find(m => m.ep === ep);
-        document.getElementById('modalEp').textContent = ep;
-        const input = document.getElementById('assetTagInput');
+        $('modalEp').textContent = ep;
+        const input = $('assetTagInput');
         input.value = entry && entry.asset ? entry.asset : '';
-        document.getElementById('assetModal').style.display = 'flex';
+        if (!modal.open) modal.showModal();
         input.focus();
     }
 
     function closeAssetModal(save) {
-        const input = document.getElementById('assetTagInput');
+        const input = $('assetTagInput');
         if (save && modalEp) {
             const val = input.value.trim().toUpperCase();
             if (!val) { input.focus(); return; }   // require a value when saving
             const entry = missingList.find(m => m.ep === modalEp);
             if (entry) entry.asset = val;
+            saveSession();
+            toast(`Saved asset tag ${val} for ${modalEp}`);
         }
         modalEp = null;
-        document.getElementById('assetModal').style.display = 'none';
-        document.getElementById('scanInput').focus();
+        if (modal.open) modal.close();
+        scanInput.focus();
     }
 
-    document.getElementById('assetTagInput').addEventListener('keydown', function(e) {
+    modal.addEventListener('cancel', e => { e.preventDefault(); closeAssetModal(false); });
+    $('assetTagInput').addEventListener('keydown', e => {
         if (e.key === 'Enter') { e.preventDefault(); closeAssetModal(true); }
-        else if (e.key === 'Escape') { e.preventDefault(); closeAssetModal(false); }
     });
+
+    // ---- Exports ----
+    const today = () => new Date().toISOString().slice(0, 10);
 
     function downloadCSV(text, filename) {
         // BOM so Excel shows the checkmark character correctly
-        const blob = new Blob(['\uFEFF' + text], { type: 'text/csv;charset=utf-8' });
+        const blob = new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
         a.download = filename;
         a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     }
 
     function exportMatched() {
-        if (matchedList.length === 0) { alert('No matched assets scanned yet.'); return; }
+        if (matchedList.length === 0) { toast('No matched assets scanned yet.'); return; }
         const rows = ['EP_Tag,CI_Hostname,Service_Tag,Sheet_Flag,Time_Scanned'];
-        matchedList.forEach(r => rows.push(`"${r.ep}","${r.ci}","${r.st}","${r.flag}","${r.time}"`));
-        downloadCSV(rows.join('\n'), `matched_updates_${new Date().toISOString().slice(0,10)}.csv`);
+        matchedList.forEach(r => rows.push([r.ep, r.ci, r.st, r.flag, r.time].map(csvField).join(',')));
+        downloadCSV(rows.join('\n'), `matched_updates_${today()}.csv`);
     }
 
     function exportChecked() {
-        if (targetRawLines.length === 0) { alert('Load the target list first.'); return; }
+        if (targetRawLines.length === 0) { toast('Load the target list first.'); return; }
         const rows = [targetHeader + ',Scanned'];
-        targetRawLines.forEach(r => rows.push(r.line + ',' + (checkedSet.has(r.st) ? '\u2713' : '')));
-        downloadCSV(rows.join('\n'), `target_list_checked_${new Date().toISOString().slice(0,10)}.csv`);
+        targetRawLines.forEach(r => rows.push(r.line + ',' + (checkedSet.has(r.st) ? '✓' : '')));
+        downloadCSV(rows.join('\n'), `target_list_checked_${today()}.csv`);
     }
 
     function exportMissing() {
-        if (missingList.length === 0) { alert('No missing assets scanned yet.'); return; }
+        if (missingList.length === 0) { toast('No missing assets scanned yet.'); return; }
         const rows = ['EP_Tag,Asset_Tag,Time_Scanned'];
-        missingList.forEach(r => rows.push(`"${r.ep}","${r.asset || ''}","${r.time}"`));
-        const blob = new Blob([rows.join('\n')], { type: 'text/csv' });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = `not_in_servicenow_${new Date().toISOString().slice(0,10)}.csv`;
-        a.click();
+        missingList.forEach(r => rows.push([r.ep, r.asset || '', r.time].map(csvField).join(',')));
+        downloadCSV(rows.join('\n'), `not_in_servicenow_${today()}.csv`);
     }
 
     function exportLog() {
-        if (scanLogs.length === 0) return;
-        const csvRows = ['Time,EP_Tag,CI_Hostname,Status'];
-        scanLogs.forEach(r => csvRows.push(`"${r.time}","${r.ep}","${r.ci}","${r.status}"`));
-        const blob = new Blob([csvRows.join('\n')], { type: 'text/csv' });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = `scan_results_${new Date().toISOString().slice(0,10)}.csv`;
-        a.click();
+        if (scanLogs.length === 0) { toast('Nothing scanned yet.'); return; }
+        const rows = ['Time,EP_Tag,CI_Hostname,Status'];
+        scanLogs.forEach(r => rows.push([r.time, r.ep, r.ci, r.status].map(csvField).join(',')));
+        downloadCSV(rows.join('\n'), `scan_results_${today()}.csv`);
     }
+
+    restoreSession();
+    renderHistory(false);
+    checkReady();
 </script>
 </body>
 </html>
