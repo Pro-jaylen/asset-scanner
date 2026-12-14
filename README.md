@@ -2,6 +2,9 @@
 
 A single-page tool for checking scanned EP asset tags against a ServiceNow export and a "need to be updated" list. It runs entirely in the browser: no install, no server, and no data leaves your computer.
 
+<img width="1903" height="907" alt="image" src="https://github.com/user-attachments/assets/d50a7402-9007-4dd7-85df-a77fc854dacb" />
+
+
 ## Use it
 
 1. Put `AssetScan.html`, `ding.mp3` and `donk.mp3` in the same folder.
